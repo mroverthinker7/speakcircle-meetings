@@ -8,6 +8,8 @@
   },
   "dependencies": {
     "express": "^4.21.2",
+    "nodemailer": "^10.6.8",
+    "pg": "^8.23.1",
     "ws": "^8.18.0"
   }
 }
