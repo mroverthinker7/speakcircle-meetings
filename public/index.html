@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SpeakCircle — Live Meeting Rooms</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Toast notifications -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- Global Admin Announcement Banner -->
+  <div id="announcementBanner" class="announcement-banner hidden" role="region" aria-label="Site announcement">
+    <span id="announcementText"></span>
+  </div>
+
+  <!-- Top Navigation (Auth, Meetings & Admin Dashboard) -->
+  <header id="mainHeader" class="topbar">
+    <div class="topbar-inner">
+      <a href="#/" class="brand" id="brandLink">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2.2" opacity="0.25"/>
+            <path d="M8 10v4M12 7v10M16 10v4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="brand-text" id="brandSiteName">SpeakCircle</span>
+      </a>
+
+      <div class="topbar-actions">
+        <button type="button" class="icon-pill theme-toggle" data-theme-toggle aria-label="Toggle light or dark theme" title="Switch theme">
+          <span class="theme-icon-sun" aria-hidden="true">☀️</span>
+          <span class="theme-icon-moon" aria-hidden="true">🌙</span>
+          <span class="theme-label">Dark</span>
+        </button>
+
+        <div id="navUserMenu" class="user-menu hidden">
+          <button type="button" class="btn btn-secondary btn-sm hidden" id="navAdminBtn">
+            🛡️ Admin Panel
+          </button>
+          <button type="button" class="btn btn-primary btn-sm" id="navCreateRoomBtn">
+            <span>＋</span> New Room
+          </button>
+          <div class="user-chip" id="navUserChip">
+            <span class="avatar avatar-sm" id="navUserAvatar">U</span>
+            <span class="user-chip-name" id="navUserName">User</span>
+            <span class="admin-chip-badge hidden" id="navAdminBadge">Admin</span>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="logoutBtn">Log Out</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- AUTH VIEW -->
+  <main id="authView" class="view auth-view">
+    <div class="auth-grid">
+      <section class="auth-hero">
+        <div class="pill-badge">Friendly Live Audio &amp; Video Rooms</div>
+        <h1 id="authHeroTagline">Gather, talk, and share the stage together.</h1>
+        <p class="auth-lead">
+          Create a live meeting room in seconds, welcome guests to listen in, and invite anyone who raises their hand onto the stage with full mic and camera controls.
+        </p>
+
+        <div class="feature-list">
+          <div class="feature-item">
+            <div class="feature-icon feature-indigo">🎙️</div>
+            <div>
+              <h3>Moderated Speak Queue</h3>
+              <p>Listeners press <strong>Request to Talk</strong> and join the queue. Hosts approve or decline with one click.</p>
+            </div>
+          </div>
+          <div class="feature-item">
+            <div class="feature-icon feature-mint">📹</div>
+            <div>
+              <h3>Mic &amp; Camera Freedom</h3>
+              <p>Approved speakers can turn their microphone and camera on or off anytime—or step back down.</p>
+            </div>
+          </div>
+          <div class="feature-item">
+            <div class="feature-icon feature-amber">🌗</div>
+            <div>
+              <h3>Light &amp; Dark Friendly</h3>
+              <p>Thoughtfully designed with warm, approachable colors in both light and dark modes.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="auth-card-wrap">
+        <div class="card auth-card">
+          <div class="segmented-tabs" role="tablist">
+            <button type="button" class="tab-btn active" id="tabLogin" role="tab" aria-selected="true">Log In</button>
+            <button type="button" class="tab-btn" id="tabRegister" role="tab" aria-selected="false">Create Account</button>
+          </div>
+
+          <!-- Login Form -->
+          <form id="loginForm" class="auth-form" novalidate>
+            <div class="form-field">
+              <label for="loginUsername">Username</label>
+              <input id="loginUsername" name="username" type="text" placeholder="e.g. alex_m" autocomplete="username" required />
+            </div>
+            <div class="form-field">
+              <label for="loginPassword">Password</label>
+              <input id="loginPassword" name="password" type="password" placeholder="Enter your password" autocomplete="current-password" required />
+            </div>
+            <p class="form-error hidden" id="loginError"></p>
+            <button type="submit" class="btn btn-primary btn-full">Log In to SpeakCircle</button>
+          </form>
+
+          <!-- Register Form -->
+          <form id="registerForm" class="auth-form hidden" novalidate>
+            <div id="firstAdminNotice" class="info-banner hidden">
+              🛡️ You're setting up the first account—it will automatically receive <strong>Admin</strong> access!
+            </div>
+            <div id="registrationsClosedNotice" class="form-error hidden">
+              New account registrations are currently paused by the administrator.
+            </div>
+            <div class="form-field">
+              <label for="regName">Display Name</label>
+              <input id="regName" name="name" type="text" placeholder="e.g. Alex Morgan" autocomplete="name" required />
+            </div>
+            <div class="form-field">
+              <label for="regUsername">Username</label>
+              <input id="regUsername" name="username" type="text" placeholder="letters, numbers, underscores" autocomplete="username" required />
+            </div>
+            <div class="form-field">
+              <label for="regPassword">Password</label>
+              <input id="regPassword" name="password" type="password" placeholder="At least 4 characters" autocomplete="new-password" required />
+            </div>
+            <p class="form-error hidden" id="registerError"></p>
+            <button type="submit" class="btn btn-primary btn-full">Create Free Account</button>
+          </form>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- MEETINGS DASHBOARD VIEW -->
+  <main id="meetingsView" class="view meetings-view hidden">
+    <div class="container">
+      <section class="dashboard-hero">
+        <div>
+          <span class="pill-badge">Meetings Directory</span>
+          <h1>Live Meeting Rooms</h1>
+          <p class="muted">Explore active rooms below, join any conversation, or host your own stage.</p>
+        </div>
+        <button type="button" class="btn btn-primary btn-lg" id="heroCreateRoomBtn">
+          <span>＋</span> Create Meeting Room
+        </button>
+      </section>
+
+      <section class="filters-bar">
+        <div class="search-box">
+          <span class="search-icon" aria-hidden="true">🔍</span>
+          <input type="search" id="roomSearchInput" placeholder="Search meetings by title, host, or topic..." />
+        </div>
+        <div class="topic-pills" id="topicFilterBar">
+          <button type="button" class="topic-pill active" data-topic="All">All</button>
+          <button type="button" class="topic-pill" data-topic="General">General</button>
+          <button type="button" class="topic-pill" data-topic="Tech">Tech</button>
+          <button type="button" class="topic-pill" data-topic="Study">Study</button>
+          <button type="button" class="topic-pill" data-topic="Hangout">Hangout</button>
+          <button type="button" class="topic-pill" data-topic="Creative">Creative</button>
+          <button type="button" class="topic-pill" data-topic="Music">Music</button>
+        </div>
+      </section>
+
+      <section aria-label="Meetings list">
+        <div id="meetingsGrid" class="meetings-grid"></div>
+        <div id="meetingsEmpty" class="empty-state hidden">
+          <div class="empty-icon">🎙️</div>
+          <h2>No meeting rooms yet</h2>
+          <p>Start the first room and invite friends or teammates to join and talk!</p>
+          <button type="button" class="btn btn-primary" id="emptyCreateRoomBtn">＋ Create Meeting Room</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- LIVE MEETING ROOM VIEW -->
+  <main id="roomView" class="view room-view hidden">
+    <header class="room-header">
+      <div class="room-header-left">
+        <button type="button" class="btn btn-ghost btn-sm" id="backToMeetingsBtn">← Meetings</button>
+        <div class="room-title-block">
+          <div class="room-title-row">
+            <h1 id="roomTitleDisplay">Loading room...</h1>
+            <span class="topic-tag hidden" id="roomTopicDisplay"></span>
+            <span class="code-tag hidden" id="roomCodeDisplay"></span>
+          </div>
+          <p class="room-submeta" id="roomMetaDisplay">Connecting...</p>
+        </div>
+      </div>
+
+      <div class="room-header-right">
+        <button type="button" class="btn btn-secondary btn-sm" id="copyInviteBtn">🔗 Copy Invite</button>
+        <button type="button" class="icon-pill theme-toggle" data-theme-toggle aria-label="Toggle theme" title="Switch theme">
+          <span class="theme-icon-sun" aria-hidden="true">☀️</span>
+          <span class="theme-icon-moon" aria-hidden="true">🌙</span>
+        </button>
+        <button type="button" class="btn btn-danger btn-sm hidden" id="endMeetingBtn">End Room</button>
+      </div>
+    </header>
+
+    <div class="room-body">
+      <!-- Stage & Audience -->
+      <div class="room-main">
+        <div id="reactionsLayer" class="reactions-layer" aria-hidden="true"></div>
+
+        <!-- Promoted Banner -->
+        <div id="promotedBanner" class="promoted-banner hidden">
+          <div class="promoted-banner-text">
+            <strong>🎉 You're approved to talk!</strong>
+            <span>Your microphone and camera controls are now unlocked.</span>
+          </div>
+          <div class="promoted-banner-actions">
+            <button type="button" class="btn btn-mint btn-sm" id="quickMicOnBtn">🎙️ Open Mic</button>
+            <button type="button" class="btn btn-primary btn-sm" id="quickCamOnBtn">📹 Open Camera</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="dismissPromotedBtn">✕</button>
+          </div>
+        </div>
+
+        <!-- Stage Section -->
+        <section class="stage-section">
+          <div class="section-heading">
+            <h2><span class="live-dot"></span> On Stage <span class="count-pill" id="stageCount">0</span></h2>
+            <span class="section-hint" id="stageHint">Host &amp; approved speakers</span>
+          </div>
+          <div id="stageGrid" class="stage-grid"></div>
+        </section>
+
+        <!-- Audience Section -->
+        <section class="audience-section">
+          <div class="section-heading">
+            <h2>Audience <span class="count-pill" id="audienceCount">0</span></h2>
+            <span class="section-hint">Listeners can press <strong>Request to Talk</strong> below</span>
+          </div>
+          <div id="audienceGrid" class="audience-grid"></div>
+          <p id="audienceEmpty" class="audience-empty hidden">No listeners in the audience right now.</p>
+        </section>
+      </div>
+
+      <!-- Right Sidebar: Speak Requests, People, Chat -->
+      <aside id="roomSidebar" class="room-sidebar">
+        <div class="sidebar-mobile-header">
+          <strong>Room Panel</strong>
+          <button type="button" class="icon-close" id="closeSidebarBtn" aria-label="Close panel">✕</button>
+        </div>
+        <div class="sidebar-tabs" role="tablist">
+          <button type="button" class="sidebar-tab active" data-panel="requests">
+            ✋ Requests <span class="tab-badge" id="requestsBadge">0</span>
+          </button>
+          <button type="button" class="sidebar-tab" data-panel="people">
+            👥 People <span class="tab-badge" id="peopleBadge">0</span>
+          </button>
+          <button type="button" class="sidebar-tab" data-panel="chat">
+            💬 Chat <span class="tab-badge hidden" id="chatUnreadBadge">0</span>
+          </button>
+        </div>
+
+        <!-- Requests Panel -->
+        <div id="panelRequests" class="sidebar-panel">
+          <div class="panel-intro" id="requestsIntro">
+            People who press <strong>Request to Talk</strong> appear here.
+          </div>
+          <div id="speakRequestsList" class="requests-list"></div>
+          <div id="requestsEmpty" class="sidebar-empty">
+            <div class="sidebar-empty-icon">✋</div>
+            <p>No pending speak requests right now.</p>
+          </div>
+        </div>
+
+        <!-- People Panel -->
+        <div id="panelPeople" class="sidebar-panel hidden">
+          <div id="peopleList" class="people-list"></div>
+        </div>
+
+        <!-- Chat Panel -->
+        <div id="panelChat" class="sidebar-panel chat-panel hidden">
+          <div id="chatMessages" class="chat-messages">
+            <div class="chat-welcome">Say hi to everyone in the room! 👋</div>
+          </div>
+          <form id="chatForm" class="chat-form">
+            <input type="text" id="chatInput" placeholder="Type a friendly message..." maxlength="500" autocomplete="off" />
+            <button type="submit" class="btn btn-primary btn-sm">Send</button>
+          </form>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Bottom Control Dock -->
+    <footer class="room-controls-wrap">
+      <div class="room-controls">
+        <button type="button" class="ctrl-btn" id="btnMic" title="Toggle Microphone">
+          <span class="ctrl-icon" id="micIcon">🎙️</span>
+          <span class="ctrl-label" id="micLabel">Mic Off</span>
+        </button>
+
+        <button type="button" class="ctrl-btn" id="btnCam" title="Toggle Camera">
+          <span class="ctrl-icon" id="camIcon">📹</span>
+          <span class="ctrl-label" id="camLabel">Cam Off</span>
+        </button>
+
+        <button type="button" class="ctrl-btn ctrl-speak hidden" id="btnSpeakAction" title="Request to talk">
+          <span class="ctrl-icon" id="speakActionIcon">✋</span>
+          <span class="ctrl-label" id="speakActionLabel">Request to Talk</span>
+        </button>
+
+        <div class="reaction-picker-wrap">
+          <div id="reactionTray" class="reaction-tray hidden">
+            <button type="button" class="react-opt" data-emoji="👋">👋</button>
+            <button type="button" class="react-opt" data-emoji="👏">👏</button>
+            <button type="button" class="react-opt" data-emoji="❤️">❤️</button>
+            <button type="button" class="react-opt" data-emoji="🔥">🔥</button>
+            <button type="button" class="react-opt" data-emoji="🎉">🎉</button>
+            <button type="button" class="react-opt" data-emoji="😂">😂</button>
+          </div>
+          <button type="button" class="ctrl-btn" id="btnReact" title="Send a reaction">
+            <span class="ctrl-icon">😊</span>
+            <span class="ctrl-label">React</span>
+          </button>
+        </div>
+
+        <button type="button" class="ctrl-btn ctrl-sidebar-toggle" id="btnToggleSidebar" title="Toggle Requests &amp; Chat">
+          <span class="ctrl-icon">💬</span>
+          <span class="ctrl-label">Panel</span>
+          <span class="ctrl-dot hidden" id="mobilePanelDot"></span>
+        </button>
+
+        <button type="button" class="ctrl-btn ctrl-leave" id="btnLeave" title="Leave Meeting">
+          <span class="ctrl-icon">🚪</span>
+          <span class="ctrl-label">Leave</span>
+        </button>
+      </div>
+    </footer>
+
+    <!-- Hidden container for remote audio elements (for listeners/speakers with cam off) -->
+    <div id="remoteAudioContainer" class="sr-only"></div>
+  </main>
+
+  <!-- ADMIN CONTROL PANEL VIEW -->
+  <main id="adminView" class="view admin-view hidden">
+    <div class="container">
+      <section class="admin-header">
+        <div>
+          <button type="button" class="btn btn-ghost btn-sm" id="adminBackBtn">← Back to Meetings</button>
+          <h1>🛡️ Admin Control Panel</h1>
+          <p class="muted">Manage site settings, users, active meeting rooms, and live broadcasts.</p>
+        </div>
+        <div class="admin-header-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="adminRefreshBtn">↻ Refresh Data</button>
+        </div>
+      </section>
+
+      <!-- Live Stats Grid -->
+      <section class="admin-stats-grid" aria-label="Platform statistics">
+        <div class="stat-card">
+          <span class="stat-label">Registered Users</span>
+          <strong class="stat-value" id="statTotalUsers">0</strong>
+          <span class="stat-sub" id="statUserMeta">0 admins • 0 banned</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Active Rooms</span>
+          <strong class="stat-value" id="statActiveRooms">0</strong>
+          <span class="stat-sub">Live in Meetings</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Online Right Now</span>
+          <strong class="stat-value" id="statOnlineCount">0</strong>
+          <span class="stat-sub" id="statInRoomsMeta">0 inside rooms</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Speak Requests</span>
+          <strong class="stat-value" id="statRequestsCount">0</strong>
+          <span class="stat-sub">Waiting across rooms</span>
+        </div>
+      </section>
+
+      <!-- Admin Navigation Tabs -->
+      <div class="admin-tabs" role="tablist">
+        <button type="button" class="admin-tab active" data-admin-tab="settings">⚙️ Site Settings</button>
+        <button type="button" class="admin-tab" data-admin-tab="rooms">🎙️ Meeting Rooms</button>
+        <button type="button" class="admin-tab" data-admin-tab="users">👥 Users</button>
+        <button type="button" class="admin-tab" data-admin-tab="broadcast">📢 Broadcast &amp; Logs</button>
+      </div>
+
+      <!-- Tab 1: Site Settings -->
+      <section id="adminTabSettings" class="admin-panel card">
+        <h2>Site Branding &amp; Access Controls</h2>
+        <p class="muted admin-panel-desc">Changes apply immediately across the website for all connected users.</p>
+
+        <form id="adminSettingsForm" class="admin-settings-grid">
+          <div class="form-field">
+            <label for="setSiteName">Website Name</label>
+            <input id="setSiteName" type="text" maxlength="40" required />
+          </div>
+
+          <div class="form-field">
+            <label for="setMaxRooms">Max Active Rooms per User</label>
+            <input id="setMaxRooms" type="number" min="1" max="50" required />
+          </div>
+
+          <div class="form-field span-2">
+            <label for="setTagline">Homepage Headline / Tagline</label>
+            <input id="setTagline" type="text" maxlength="140" required />
+          </div>
+
+          <div class="form-field span-2">
+            <label for="setAnnouncement">Global Announcement Banner <span class="muted">(leave empty to hide)</span></label>
+            <input id="setAnnouncement" type="text" maxlength="240" placeholder="e.g. Welcome! Community town hall starts at 8 PM." />
+          </div>
+
+          <div class="form-field span-2">
+            <label for="setTopics">Meeting Room Topics <span class="muted">(comma-separated)</span></label>
+            <input id="setTopics" type="text" placeholder="General, Tech, Study, Hangout, Creative, Music" />
+          </div>
+
+          <div class="toggle-group span-2">
+            <label class="toggle-row">
+              <div>
+                <strong>Allow New User Registrations</strong>
+                <span>When off, only existing users or admins can log in.</span>
+              </div>
+              <input type="checkbox" id="setAllowReg" />
+            </label>
+
+            <label class="toggle-row">
+              <div>
+                <strong>Allow Regular Users to Create Rooms</strong>
+                <span>Turn off if you want only Admins to host new meeting rooms.</span>
+              </div>
+              <input type="checkbox" id="setAllowUserRooms" />
+            </label>
+
+            <label class="toggle-row toggle-row-warn">
+              <div>
+                <strong>Maintenance Mode</strong>
+                <span>Temporarily pauses access for non-admin users while you make changes.</span>
+              </div>
+              <input type="checkbox" id="setMaintenance" />
+            </label>
+          </div>
+
+          <div class="span-2 admin-form-actions">
+            <button type="submit" class="btn btn-primary">Save Site Settings</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Tab 2: Meeting Rooms Control -->
+      <section id="adminTabRooms" class="admin-panel card hidden">
+        <div class="admin-section-bar">
+          <div>
+            <h2>All Active Meeting Rooms</h2>
+            <p class="muted">Join any room with full moderation rights, send an announcement, or end rooms.</p>
+          </div>
+          <button type="button" class="btn btn-danger-soft btn-sm" id="adminEndAllRoomsBtn">End All Rooms</button>
+        </div>
+        <div id="adminRoomsList" class="admin-list"></div>
+        <div id="adminRoomsEmpty" class="sidebar-empty hidden">
+          <div class="sidebar-empty-icon">🎙️</div>
+          <p>There are no active meeting rooms right now.</p>
+        </div>
+      </section>
+
+      <!-- Tab 3: Users Management -->
+      <section id="adminTabUsers" class="admin-panel card hidden">
+        <div class="admin-section-bar">
+          <div>
+            <h2>User Management</h2>
+            <p class="muted">Promote admins, suspend accounts, reset passwords, or add new users.</p>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="toggleCreateUserBtn">＋ Add User</button>
+        </div>
+
+        <form id="adminCreateUserForm" class="admin-inline-form hidden" novalidate>
+          <input id="adminNewName" type="text" placeholder="Display Name" required />
+          <input id="adminNewUsername" type="text" placeholder="Username" required />
+          <input id="adminNewPassword" type="password" placeholder="Password (4+ chars)" required />
+          <select id="adminNewRole">
+            <option value="user">User</option>
+            <option value="admin">Admin</option>
+          </select>
+          <button type="submit" class="btn btn-mint btn-sm">Create</button>
+        </form>
+
+        <div class="search-box" style="margin-bottom:1rem;max-width:360px;">
+          <span class="search-icon" aria-hidden="true">🔍</span>
+          <input type="search" id="adminUserSearch" placeholder="Search users by name or @username..." />
+        </div>
+
+        <div id="adminUsersList" class="admin-list"></div>
+      </section>
+
+      <!-- Tab 4: Broadcast & Activity Log -->
+      <section id="adminTabBroadcast" class="admin-panel card hidden">
+        <h2>Live Global Broadcast</h2>
+        <p class="muted admin-panel-desc">Send an instant popup alert to every online user across the website.</p>
+
+        <form id="adminBroadcastForm" class="broadcast-form">
+          <input id="adminBroadcastInput" type="text" maxlength="240" placeholder="Type a live announcement for all online users..." required />
+          <button type="submit" class="btn btn-primary">Send Broadcast</button>
+        </form>
+
+        <h2 style="margin-top:2rem;">Recent Activity Log</h2>
+        <div id="adminActivityList" class="activity-log"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- CREATE MEETING MODAL -->
+  <div id="createRoomModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="createModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="createModalTitle">Create a Meeting Room</h2>
+        <button type="button" class="icon-close" id="closeCreateModalBtn" aria-label="Close">✕</button>
+      </div>
+      <form id="createRoomForm" novalidate>
+        <div class="form-field">
+          <label for="newRoomTitle">Room Title</label>
+          <input id="newRoomTitle" type="text" placeholder="e.g. Evening Design Catch-Up" maxlength="80" required />
+        </div>
+        <div class="form-field">
+          <label for="newRoomTopic">Topic</label>
+          <select id="newRoomTopic">
+            <option value="General">General</option>
+            <option value="Tech">Tech</option>
+            <option value="Study">Study</option>
+            <option value="Hangout">Hangout</option>
+            <option value="Creative">Creative</option>
+            <option value="Music">Music</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="newRoomDesc">Short Description <span class="muted">(optional)</span></label>
+          <textarea id="newRoomDesc" rows="3" maxlength="220" placeholder="What will you talk about?"></textarea>
+        </div>
+        <p class="form-error hidden" id="createRoomError"></p>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" id="cancelCreateModalBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create &amp; Join Room</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

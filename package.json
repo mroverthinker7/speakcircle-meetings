@@ -1,0 +1,13 @@
+{
+  "name": "speakcircle-meetings",
+  "version": "1.0.0",
+  "description": "Friendly live meeting rooms with user authentication, speak request moderation, WebRTC audio/video, and light/dark themes.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}
