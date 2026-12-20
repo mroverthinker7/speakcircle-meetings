@@ -1,27 +1,21 @@
-# SpeakCircle — Live Meeting Rooms & Admin Panel
+# SpeakCircle — Open & Scheduled Events Platform
 
-A friendly, real-time meeting room web application with account registration/login, moderated speak-request queues, WebRTC microphone & camera controls, Light & Dark modes, and a full-control Admin Panel.
+A friendly, real-time audio & video community platform with:
+- **Open Events & Scheduled Events** (scheduled events open automatically at their start time even if the host isn't present; empty open events auto-close after 10 minutes with a notification to the host)
+- **Dedicated In-Room Speak Request Bell (`🔔`)** for hosts/moderators + Main Notifications Bell (`🔔`)
+- **Gmail Registration with 5-Digit Verification Code**
+- **Centered Welcome Notice, Website Rules & Simple Onboarding Quiz** (editable from the Admin Panel!)
+- **Member Profiles & Public User Pages (`#/u/username`)** with unique usernames, custom profile photos, and bios
+- **Full-Control Admin Panel** + **Google Drive (4 TB) Backup & Restore** + **PostgreSQL Persistence**
+- **Light & Dark Themes**
 
-## Running Locally
+## Optional Render Environment Variables
 
-```powershell
-npm install
-npm start
-```
+Add any of these in your Render service's **Environment** tab:
 
-Open `http://localhost:3000` in your browser.
-
-### Getting Admin Access
-- **Automatic first user**: On a fresh database, the very first account you register automatically becomes the **Site Admin** and unlocks the **🛡️ Admin Panel** button in the top bar.
-- **Via Environment Variables (recommended for Render)**: Set `ADMIN_USERNAME`, `ADMIN_PASSWORD`, and optionally `ADMIN_NAME`. That admin account is guaranteed on every startup.
-
-## Deploying Free on Render (HTTPS + WebSockets)
-
-Because browsers require **HTTPS** for microphone and camera access on other devices (phones, tablets, other PCs), deploying on Render gives you an automatic `https://` URL where everyone can join and talk immediately.
-
-1. Push this folder to a GitHub (or GitLab) repository.
-2. Go to https://dashboard.render.com and click **New + → Blueprint** (or **New + → Web Service**).
-3. Connect your repository:
-   - If using **Blueprint**, Render reads `render.yaml` automatically and prompts you for `ADMIN_USERNAME` and `ADMIN_PASSWORD`.
-   - If using **Web Service**, choose **Node**, Build Command `npm install`, Start Command `npm start`, Health Check Path `/api/health`, Free plan, and add `ADMIN_USERNAME` & `ADMIN_PASSWORD` under **Environment**.
-4. Click **Deploy** — in ~1–2 minutes Render gives you a live `https://your-app.onrender.com` URL that works on phones, tablets, and computers worldwide.
+| Variable | Purpose |
+| --- | --- |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_NAME` | Guarantees your Admin account exists after every deploy |
+| `SMTP_USER`, `SMTP_PASS` | Your Gmail address + 16-char Gmail App Password to email real 5-digit verification codes |
+| `GDRIVE_CLIENT_ID`, `GDRIVE_CLIENT_SECRET`, `GDRIVE_REFRESH_TOKEN`, `GDRIVE_FOLDER_ID` | Automatic & on-demand backups to your 4 TB Google Drive |
+| `DATABASE_URL` | Optional free PostgreSQL URL (e.g. Neon or Supabase) for permanent live storage |

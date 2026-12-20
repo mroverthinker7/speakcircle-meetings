@@ -2282,68 +2282,7 @@ body {
   color: var(--text-muted);
 }
 
-/* Google Auth Button & 5-Digit Verification Code */
-.google-btn-wrap {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 0.85rem;
-}
-
-.btn-google {
-  width: 100%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.65rem;
-  padding: 0.7rem 1rem;
-  border-radius: 12px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-weight: 700;
-  font-size: 0.93rem;
-  cursor: pointer;
-  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
-}
-
-.btn-google:hover {
-  background: var(--surface-hover);
-  border-color: var(--primary);
-  transform: translateY(-1px);
-}
-
-.google-g {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #4285f4, #34a853, #fbbc05, #ea4335);
-  color: #ffffff;
-  font-weight: 900;
-  font-size: 0.85rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.auth-divider {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin: 0.95rem 0 1rem;
-  color: var(--text-muted);
-  font-size: 0.78rem;
-  font-weight: 600;
-}
-
-.auth-divider::before,
-.auth-divider::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--border);
-}
-
+/* 5-Digit Verification Code & Field Hints */
 .field-hint {
   font-size: 0.78rem;
   font-weight: 600;

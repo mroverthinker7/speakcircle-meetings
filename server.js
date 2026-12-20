@@ -103,7 +103,6 @@ function createMailTransport() {
 }
 
 const mailTransport = createMailTransport();
-const GOOGLE_CLIENT_ID = String(process.env.GOOGLE_CLIENT_ID || '').trim();
 
 // Optional Google Drive Backup (uses your 4 TB Google One / Drive storage via Drive API v3)
 const GDRIVE_CONFIG = {
@@ -573,9 +572,8 @@ function bootstrapEnvAdmin() {
   }
 }
 
-// Temporary in-memory auth verification stores
-const pendingGmailCodes = new Map();    // email -> { code, name, username, passwordHash, expiresAt }
-const pendingGoogleSignups = new Map(); // tempToken -> { email, name, googleSub, picture, expiresAt }
+// Temporary in-memory auth verification store
+const pendingGmailCodes = new Map(); // email -> { code, name, username, passwordHash, expiresAt }
 
 function extractToken(req) {
   const auth = req.headers.authorization || '';
@@ -817,7 +815,6 @@ function broadcastSiteConfig() {
 function getPublicSettings() {
   return {
     ...db.settings,
-    googleClientId: GOOGLE_CLIENT_ID || null,
     smtpConfigured: Boolean(mailTransport),
     storageMode: pgPool ? 'postgres' : (isGoogleDriveConfigured() ? 'google-drive-backup' : 'local-json'),
     googleDriveConfigured: isGoogleDriveConfigured(),
@@ -1000,9 +997,6 @@ function runEventLifecycleTick() {
   // 3. Clean up expired temporary verification codes
   for (const [email, entry] of pendingGmailCodes.entries()) {
     if (entry.expiresAt <= now) pendingGmailCodes.delete(email);
-  }
-  for (const [tok, entry] of pendingGoogleSignups.entries()) {
-    if (entry.expiresAt <= now) pendingGoogleSignups.delete(tok);
   }
 }
 
@@ -1192,163 +1186,6 @@ app.post('/api/auth/verify-gmail-register', (req, res) => {
   logActivity(
     isFirstUser ? 'admin_created' : 'user_registered',
     `${user.name} (@${user.username}) verified Gmail and registered${isFirstUser ? ' as initial Site Admin' : ''}.`,
-    user.name
-  );
-
-  return res.status(201).json({
-    token,
-    user: sanitizeUser(user),
-    isFirstAdmin: isFirstUser
-  });
-});
-
-// Sign In / Sign Up with Google (ID Token verified against Google)
-app.post('/api/auth/google', async (req, res) => {
-  if (!GOOGLE_CLIENT_ID) {
-    return res.status(503).json({
-      error: 'Google Sign-In is not configured yet. Add GOOGLE_CLIENT_ID in the server environment settings.'
-    });
-  }
-
-  const idToken = String(req.body.idToken || '').trim();
-  if (!idToken) {
-    return res.status(400).json({ error: 'Missing Google sign-in token.' });
-  }
-
-  let payload;
-  try {
-    const resp = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`);
-    if (!resp.ok) {
-      return res.status(401).json({ error: 'Google token verification failed. Please try again.' });
-    }
-    payload = await resp.json();
-  } catch {
-    return res.status(502).json({ error: 'Could not reach Google to verify sign-in.' });
-  }
-
-  if (payload.aud !== GOOGLE_CLIENT_ID) {
-    return res.status(401).json({ error: 'Invalid Google client configuration.' });
-  }
-
-  const email = String(payload.email || '').trim().toLowerCase();
-  const googleSub = String(payload.sub || '');
-  const name = String(payload.name || email.split('@')[0] || 'Member').trim().slice(0, 40);
-
-  if (!email) {
-    return res.status(400).json({ error: 'Google account did not return an email address.' });
-  }
-
-  // Existing user -> Sign in directly!
-  const existing = db.users.find((u) => u.googleSub === googleSub || u.email === email);
-  if (existing) {
-    if (existing.banned) {
-      return res.status(403).json({ error: 'Your account has been suspended by an administrator.' });
-    }
-    if (db.settings.maintenanceMode && existing.role !== 'admin') {
-      return res.status(503).json({ error: 'The site is currently in maintenance mode.' });
-    }
-    if (!existing.googleSub) {
-      existing.googleSub = googleSub;
-      saveDb();
-    }
-
-    const token = crypto.randomBytes(32).toString('hex');
-    db.sessions[token] = existing.id;
-    saveDb();
-
-    return res.json({
-      needsUsername: false,
-      token,
-      user: sanitizeUser(existing)
-    });
-  }
-
-  // New user via Google -> No 5-digit code needed! Ask them to pick their unique username.
-  const isFirstUser = db.users.length === 0;
-  if (!isFirstUser && db.settings.maintenanceMode) {
-    return res.status(503).json({ error: 'The site is currently in maintenance mode.' });
-  }
-  if (!isFirstUser && !db.settings.allowRegistrations) {
-    return res.status(403).json({ error: 'New registrations are currently closed by the administrator.' });
-  }
-
-  const baseSuggested = email
-    .split('@')[0]
-    .toLowerCase()
-    .replace(/[^a-z0-9_]/g, '_')
-    .slice(0, 18) || 'member';
-  let suggestedUsername = baseSuggested.length >= 3 ? baseSuggested : `${baseSuggested}_user`;
-  let suffix = 1;
-  while (isUsernameTaken(suggestedUsername)) {
-    suggestedUsername = `${baseSuggested.slice(0, 18)}_${suffix++}`;
-  }
-
-  const googleSignupToken = crypto.randomBytes(24).toString('hex');
-  pendingGoogleSignups.set(googleSignupToken, {
-    email,
-    name,
-    googleSub,
-    expiresAt: Date.now() + 15 * 60 * 1000
-  });
-
-  return res.json({
-    needsUsername: true,
-    googleSignupToken,
-    name,
-    email,
-    suggestedUsername
-  });
-});
-
-// Complete Google Sign-Up by choosing unique username (no 5-digit code needed!)
-app.post('/api/auth/google/complete', (req, res) => {
-  const googleSignupToken = String(req.body.googleSignupToken || '').trim();
-  const name = String(req.body.name || '').trim();
-  const username = String(req.body.username || '').trim().toLowerCase();
-
-  const pending = pendingGoogleSignups.get(googleSignupToken);
-  if (!pending || pending.expiresAt <= Date.now()) {
-    pendingGoogleSignups.delete(googleSignupToken);
-    return res.status(400).json({ error: 'Google sign-up session expired. Please click Sign up with Google again.' });
-  }
-
-  if (name.length < 2 || name.length > 40) {
-    return res.status(400).json({ error: 'Display name must be between 2 and 40 characters.' });
-  }
-  if (!validateUsernameFormat(username)) {
-    return res.status(400).json({ error: 'Username must be 3–24 characters using letters, numbers, or underscores.' });
-  }
-  if (isUsernameTaken(username)) {
-    return res.status(409).json({ error: 'That username is already taken. Please choose another.' });
-  }
-
-  const isFirstUser = db.users.length === 0;
-  const user = {
-    id: crypto.randomUUID(),
-    name,
-    username,
-    email: pending.email,
-    bio: '',
-    role: isFirstUser ? 'admin' : 'user',
-    banned: false,
-    rulesPassed: false,
-    authProvider: 'google',
-    googleSub: pending.googleSub,
-    passwordHash: hashPassword(crypto.randomBytes(24).toString('hex')),
-    avatarColor: pickAvatarColor(username),
-    avatarImage: '',
-    createdAt: Date.now()
-  };
-
-  pendingGoogleSignups.delete(googleSignupToken);
-  db.users.push(user);
-  const token = crypto.randomBytes(32).toString('hex');
-  db.sessions[token] = user.id;
-  saveDb();
-
-  logActivity(
-    isFirstUser ? 'admin_created' : 'user_registered',
-    `${user.name} (@${user.username}) signed up with Google${isFirstUser ? ' as initial Site Admin' : ''}.`,
     user.name
   );
 

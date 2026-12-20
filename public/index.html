@@ -8,7 +8,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
   <!-- Toast notifications -->
@@ -109,7 +108,7 @@
             <div class="feature-icon feature-amber">👤</div>
             <div>
               <h3>Personal Profiles &amp; Verified Members</h3>
-              <p>Every member gets a unique <code>@username</code>, custom profile photo, bio, and personal page—verified by Gmail or Google.</p>
+              <p>Every member gets a unique <code>@username</code>, custom profile photo, bio, and personal page—verified by Gmail.</p>
             </div>
           </div>
         </div>
@@ -124,15 +123,6 @@
 
           <!-- Login Form -->
           <div id="loginPanel">
-            <div id="googleSignInSlot" class="google-btn-wrap">
-              <button type="button" class="btn-google" id="fallbackGoogleSignInBtn">
-                <span class="google-g" aria-hidden="true">G</span>
-                <span>Sign in with Google</span>
-              </button>
-            </div>
-
-            <div class="auth-divider"><span>or log in with Gmail / username</span></div>
-
             <form id="loginForm" class="auth-form" novalidate>
               <div class="form-field">
                 <label for="loginIdentifier">Gmail or Username</label>
@@ -147,7 +137,7 @@
             </form>
           </div>
 
-          <!-- Register Panel (Gmail + 5-digit code OR Sign up with Google) -->
+          <!-- Register Panel (Gmail + 5-digit code) -->
           <div id="registerPanel" class="hidden">
             <div id="firstAdminNotice" class="info-banner hidden">
               🛡️ You're creating the first account—it will automatically receive <strong>Site Admin</strong> access!
@@ -155,15 +145,6 @@
             <div id="registrationsClosedNotice" class="form-error hidden">
               New account registrations are currently paused by the administrator.
             </div>
-
-            <div id="googleSignUpSlot" class="google-btn-wrap">
-              <button type="button" class="btn-google" id="fallbackGoogleSignUpBtn">
-                <span class="google-g" aria-hidden="true">G</span>
-                <span>Sign up with Google</span>
-              </button>
-            </div>
-
-            <div class="auth-divider"><span>or register with Gmail</span></div>
 
             <!-- Step 1: Enter details & send 5-digit code -->
             <form id="registerForm" class="auth-form" novalidate>
@@ -201,24 +182,6 @@
               <p class="form-error hidden" id="verifyCodeError"></p>
               <button type="submit" class="btn btn-primary btn-full">Verify Gmail &amp; Create Account</button>
               <button type="button" class="btn btn-ghost btn-full btn-sm" id="backToRegisterBtn" style="margin-top:0.5rem;">← Edit details or resend code</button>
-            </form>
-
-            <!-- Google Sign-Up Username Step (skips 5-digit code!) -->
-            <form id="googleCompleteForm" class="auth-form hidden" novalidate>
-              <div class="info-banner" id="googleWelcomeBanner">
-                Welcome! You're verified with Google—just choose your unique username to finish.
-              </div>
-              <div class="form-field">
-                <label for="googleNameInput">Display Name</label>
-                <input id="googleNameInput" type="text" required />
-              </div>
-              <div class="form-field">
-                <label for="googleUsernameInput">Unique Username</label>
-                <input id="googleUsernameInput" type="text" placeholder="choose_username" required />
-                <p class="field-hint hidden" id="googleUsernameHint"></p>
-              </div>
-              <p class="form-error hidden" id="googleCompleteError"></p>
-              <button type="submit" class="btn btn-primary btn-full">Complete Sign Up</button>
             </form>
           </div>
         </div>
@@ -619,7 +582,7 @@
         <div class="stat-card">
           <span class="stat-label">Storage &amp; Auth</span>
           <strong class="stat-value" id="statStorageMode" style="font-size:1.15rem;margin-top:0.25rem;">Local JSON</strong>
-          <span class="stat-sub" id="statIntegrationsMeta">SMTP: off • Google: off</span>
+          <span class="stat-sub" id="statIntegrationsMeta">SMTP: off • Drive: off</span>
         </div>
       </section>
 

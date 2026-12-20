@@ -28,7 +28,6 @@
         "We are very happy that you wish to join our circle of cultured and knowledgeable people. However, before entering, please read our website's rules and pass a simple quiz to confirm that you have understood them.",
       rules: [],
       rulesQuiz: [],
-      googleClientId: null,
       smtpConfigured: false,
       storageMode: 'local-json',
       googleDriveConfigured: false
@@ -42,8 +41,6 @@
 
     // Auth flow state
     pendingGmailEmail: null,
-    pendingGoogleSignupToken: null,
-    googleInitDone: false,
 
     // Main site notifications (auto-closed rooms, scheduled starts, broadcasts)
     notifications: [],
@@ -131,11 +128,9 @@
   const loginForm = $('loginForm');
   const registerForm = $('registerForm');
   const verifyCodeForm = $('verifyCodeForm');
-  const googleCompleteForm = $('googleCompleteForm');
   const loginError = $('loginError');
   const registerError = $('registerError');
   const verifyCodeError = $('verifyCodeError');
-  const googleCompleteError = $('googleCompleteError');
 
   const welcomeRulesModal = $('welcomeRulesModal');
   const welcomeModalMessage = $('welcomeModalMessage');
@@ -434,46 +429,6 @@
         `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`
       ).join('');
       if (topics.includes(prev)) topicSelect.value = prev;
-    }
-
-    initGoogleSignInButtons();
-  }
-
-  function initGoogleSignInButtons() {
-    const clientId = state.siteSettings.googleClientId;
-    if (!clientId || state.googleInitDone) return;
-    if (!window.google || !window.google.accounts || !window.google.accounts.id) {
-      setTimeout(initGoogleSignInButtons, 600);
-      return;
-    }
-
-    state.googleInitDone = true;
-    window.google.accounts.id.initialize({
-      client_id: clientId,
-      callback: handleGoogleCredentialResponse
-    });
-
-    const signInSlot = $('googleSignInSlot');
-    const signUpSlot = $('googleSignUpSlot');
-    if (signInSlot) {
-      signInSlot.innerHTML = '';
-      window.google.accounts.id.renderButton(signInSlot, {
-        theme: 'outline',
-        size: 'large',
-        text: 'signin_with',
-        width: 340,
-        shape: 'pill'
-      });
-    }
-    if (signUpSlot) {
-      signUpSlot.innerHTML = '';
-      window.google.accounts.id.renderButton(signUpSlot, {
-        theme: 'outline',
-        size: 'large',
-        text: 'signup_with',
-        width: 340,
-        shape: 'pill'
-      });
     }
   }
 
@@ -850,10 +805,9 @@
   });
 
   // =========================================================
-  // Auth Handlers (Gmail 5-Digit Code + Google Sign-In/Up)
+  // Auth Handlers (Gmail 5-Digit Code & Login)
   // =========================================================
   bindUsernameChecker($('regUsername'), $('regUsernameHint'));
-  bindUsernameChecker($('googleUsernameInput'), $('googleUsernameHint'));
   bindUsernameChecker($('profUsername'), $('profUsernameHint'));
 
   function switchAuthTab(mode) {
@@ -867,75 +821,10 @@
     loginError.classList.add('hidden');
     registerError.classList.add('hidden');
     verifyCodeError.classList.add('hidden');
-    googleCompleteError.classList.add('hidden');
   }
 
   tabLogin.addEventListener('click', () => switchAuthTab('login'));
   tabRegister.addEventListener('click', () => switchAuthTab('register'));
-
-  // Fallback Google button click when GOOGLE_CLIENT_ID is not configured yet
-  function handleFallbackGoogleClick() {
-    if (!state.siteSettings.googleClientId) {
-      showToast('Google Sign-In needs GOOGLE_CLIENT_ID added in Render Environment Variables. Use Gmail registration below for now!', 'warn');
-    } else if (window.google && window.google.accounts && window.google.accounts.id) {
-      window.google.accounts.id.prompt();
-    }
-  }
-
-  $('fallbackGoogleSignInBtn').addEventListener('click', handleFallbackGoogleClick);
-  $('fallbackGoogleSignUpBtn').addEventListener('click', handleFallbackGoogleClick);
-
-  async function handleGoogleCredentialResponse(response) {
-    if (!response || !response.credential) return;
-    try {
-      const data = await apiFetch('/api/auth/google', {
-        method: 'POST',
-        body: JSON.stringify({ idToken: response.credential })
-      });
-
-      if (data.needsUsername) {
-        // Brand-new Google user -> NO 5-digit code needed! Welcome & choose unique username
-        state.pendingGoogleSignupToken = data.googleSignupToken;
-        switchAuthTab('register');
-        registerForm.classList.add('hidden');
-        verifyCodeForm.classList.add('hidden');
-        googleCompleteForm.classList.remove('hidden');
-        $('googleWelcomeBanner').textContent = `Welcome, ${data.name}! You're verified with Google (${data.email})—choose your unique username to finish.`;
-        $('googleNameInput').value = data.name || '';
-        $('googleUsernameInput').value = data.suggestedUsername || '';
-        showToast(`Welcome, ${data.name}! Pick your unique username to continue.`, 'success');
-      } else {
-        onAuthenticated(data.token, data.user, false);
-        showToast(`Welcome back, ${data.user.name}!`, 'success');
-      }
-    } catch (err) {
-      showToast(err.message, 'error');
-    }
-  }
-
-  googleCompleteForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    googleCompleteError.classList.add('hidden');
-    try {
-      const data = await apiFetch('/api/auth/google/complete', {
-        method: 'POST',
-        body: JSON.stringify({
-          googleSignupToken: state.pendingGoogleSignupToken,
-          name: $('googleNameInput').value.trim(),
-          username: $('googleUsernameInput').value.trim()
-        })
-      });
-      state.pendingGoogleSignupToken = null;
-      state.hasUsers = true;
-      googleCompleteForm.classList.add('hidden');
-      registerForm.classList.remove('hidden');
-      onAuthenticated(data.token, data.user, true);
-      showToast(`Welcome to ${state.siteSettings.siteName}, ${data.user.name}!`, 'success');
-    } catch (err) {
-      googleCompleteError.textContent = err.message;
-      googleCompleteError.classList.remove('hidden');
-    }
-  });
 
   // Standard Login (Gmail or Username + Password)
   loginForm.addEventListener('submit', async (e) => {
@@ -2626,7 +2515,7 @@
     $('statStorageMode').textContent = data.settings.storageMode === 'postgres'
       ? 'PostgreSQL'
       : (data.settings.googleDriveConfigured ? 'Google Drive' : 'Local JSON');
-    $('statIntegrationsMeta').textContent = `SMTP: ${data.settings.smtpConfigured ? 'on' : 'off'} • Google: ${data.settings.googleClientId ? 'on' : 'off'}`;
+    $('statIntegrationsMeta').textContent = `SMTP: ${data.settings.smtpConfigured ? 'on' : 'off'} • Drive: ${data.settings.googleDriveConfigured ? 'on' : 'off'}`;
 
     // Settings Tab
     $('setSiteName').value = data.settings.siteName || '';
