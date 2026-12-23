@@ -627,12 +627,23 @@ function sanitizeUser(user, includePrivate = true) {
   return base;
 }
 
+const OWNER_ADMIN_EMAIL = String(process.env.ADMIN_EMAIL || 'jasurbekeshmominov67@gmail.com').trim().toLowerCase();
+
 function bootstrapEnvAdmin() {
   const envUsername = String(process.env.ADMIN_USERNAME || '').trim().toLowerCase();
   const envPassword = String(process.env.ADMIN_PASSWORD || '');
   const envName = String(process.env.ADMIN_NAME || 'Site Admin').trim();
-  const envEmail = String(process.env.ADMIN_EMAIL || `${envUsername}@gmail.com`).trim().toLowerCase();
+  const envEmail = OWNER_ADMIN_EMAIL;
   const envLang = VALID_LANG_CODES.has(process.env.ADMIN_LANGUAGE) ? process.env.ADMIN_LANGUAGE : 'en';
+
+  // Ensure owner email always has admin role if already registered
+  const ownerAccount = db.users.find((u) => u.email === envEmail);
+  if (ownerAccount) {
+    let changed = false;
+    if (ownerAccount.role !== 'admin') { ownerAccount.role = 'admin'; changed = true; }
+    if (ownerAccount.banned) { ownerAccount.banned = false; changed = true; }
+    if (changed) saveDb();
+  }
 
   if (!envUsername) return;
 
@@ -1244,8 +1255,7 @@ app.get('/api/health', (req, res) => {
 
 app.get('/api/public/config', (req, res) => {
   res.json({
-    settings: getPublicSettings(),
-    hasUsers: db.users.length > 0
+    settings: getPublicSettings()
   });
 });
 
@@ -1266,17 +1276,17 @@ app.get('/api/auth/check-username', (req, res) => {
 
 // Gmail 5-Digit Verification Code Registration
 app.post('/api/auth/request-gmail-code', async (req, res) => {
-  const isFirstUser = db.users.length === 0;
-  if (!isFirstUser && db.settings.maintenanceMode) {
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const isOwnerEmail = email === OWNER_ADMIN_EMAIL;
+  if (!isOwnerEmail && db.settings.maintenanceMode) {
     return res.status(503).json({ error: 'The site is currently in maintenance mode.' });
   }
-  if (!isFirstUser && !db.settings.allowRegistrations) {
+  if (!isOwnerEmail && !db.settings.allowRegistrations) {
     return res.status(403).json({ error: 'New registrations are currently closed by the administrator.' });
   }
 
   const name = String(req.body.name || '').trim();
   const username = String(req.body.username || '').trim().toLowerCase();
-  const email = String(req.body.email || '').trim().toLowerCase();
   const language = String(req.body.language || '').trim().toLowerCase();
   const password = String(req.body.password || '');
 
@@ -1364,7 +1374,7 @@ app.post('/api/auth/verify-gmail-register', (req, res) => {
     return res.status(409).json({ error: 'This Gmail address is already registered.' });
   }
 
-  const isFirstUser = db.users.length === 0;
+  const isOwnerAdmin = email === OWNER_ADMIN_EMAIL;
   const user = {
     id: crypto.randomUUID(),
     name: pending.name,
@@ -1372,7 +1382,7 @@ app.post('/api/auth/verify-gmail-register', (req, res) => {
     email,
     language: pending.language,
     bio: '',
-    role: isFirstUser ? 'admin' : 'user',
+    role: isOwnerAdmin ? 'admin' : 'user',
     banned: false,
     rulesPassed: false,
     passwordHash: pending.passwordHash,
@@ -1388,15 +1398,14 @@ app.post('/api/auth/verify-gmail-register', (req, res) => {
   saveDb();
 
   logActivity(
-    isFirstUser ? 'admin_created' : 'user_registered',
-    `${user.name} (@${user.username}) verified Gmail [${getLanguageLabel(user.language)}]${isFirstUser ? ' as initial Site Admin' : ''}.`,
+    isOwnerAdmin ? 'admin_created' : 'user_registered',
+    `${user.name} (@${user.username}) verified Gmail [${getLanguageLabel(user.language)}]${isOwnerAdmin ? ' as Site Admin' : ''}.`,
     user.name
   );
 
   return res.status(201).json({
     token,
-    user: sanitizeUser(user),
-    isFirstAdmin: isFirstUser
+    user: sanitizeUser(user)
   });
 });
 

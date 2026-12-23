@@ -395,8 +395,7 @@
       $('announcementBanner').classList.add('hidden');
     }
 
-    $('firstAdminNotice').classList.toggle('hidden', state.hasUsers);
-    $('registrationsClosedNotice').classList.toggle('hidden', !state.hasUsers || state.siteSettings.allowRegistrations);
+    $('registrationsClosedNotice').classList.toggle('hidden', state.siteSettings.allowRegistrations);
 
     // Populate languages dropdowns
     const langs = state.siteSettings.languages || [{ code: 'en', label: 'English' }];
@@ -432,7 +431,6 @@
   async function loadPublicConfig() {
     try {
       const data = await apiFetch('/api/public/config');
-      state.hasUsers = Boolean(data.hasUsers);
       applySiteSettings(data.settings);
     } catch {}
   }
