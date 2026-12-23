@@ -11,62 +11,98 @@ const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 
+const LANGUAGES = [
+  { code: 'en', label: 'English' },
+  { code: 'uz', label: 'Oʻzbekcha (Uzbek)' },
+  { code: 'ru', label: 'Русский (Russian)' },
+  { code: 'zh', label: '中文 (Chinese)' },
+  { code: 'tr', label: 'Türkçe (Turkish)' },
+  { code: 'es', label: 'Español (Spanish)' },
+  { code: 'fr', label: 'Français (French)' },
+  { code: 'de', label: 'Deutsch (German)' },
+  { code: 'ar', label: 'العربية (Arabic)' }
+];
+
+const VALID_LANG_CODES = new Set(LANGUAGES.map((l) => l.code));
+
 const AVATAR_COLORS = [
   '#4F46E5', '#0EA5E9', '#10B981', '#F59E0B',
   '#EC4899', '#8B5CF6', '#14B8A6', '#F97316'
 ];
 
 const DEFAULT_RULES = [
-  'Treat every member with respect, kindness, and courtesy—no insults, hate speech, or harassment.',
-  'Wait your turn to speak by pressing "Request to Talk" and respecting the host and moderators.',
-  'Keep discussions thoughtful, honest, and constructive—avoid spam or intentional disruption.',
-  'Respect everyone\'s privacy: never record or share private conversations or personal details without consent.',
-  'Use a friendly profile photo, bio, and username that reflect a welcoming community.'
+  'Treat every member with dignity, empathy, and respect—harassment, hate speech, personal attacks, or demeaning language are never acceptable.',
+  'Debate ideas, not people: listen actively, welcome different perspectives, and disagree constructively with curiosity rather than hostility.',
+  'Respect speaking etiquette in community meetings: press "Request to Talk", wait for the leader\'s approval, and avoid interrupting others.',
+  'Honor your language section: communicate clearly in the language you selected so every member of your circle feels included.',
+  'Share honestly and helpfully: never post spam, misleading links, malicious files, or take credit for another community\'s work.',
+  'Protect everyone\'s privacy: never record meetings, screenshot private conversations, or share another member\'s personal details without clear consent.',
+  'Participate in good faith when requesting to join a community or collaborating across communities—respect leaders\' decisions and shared goals.'
 ];
 
 const DEFAULT_RULES_QUIZ = [
   {
     id: 'q1',
-    question: 'How should you ask to speak during an event?',
+    question: 'When you strongly disagree with someone\'s opinion in a community discussion, what is the right approach?',
     options: [
-      'Interrupt the speaker loudly',
-      'Press "Request to Talk" and wait for host approval',
-      'Spam messages in the chat repeatedly'
+      'Attack their character until they stop talking',
+      'Focus on the idea respectfully, listen actively, and respond constructively',
+      'Leave angry messages in the community chat'
     ],
     correctIndex: 1
   },
   {
     id: 'q2',
-    question: 'How should members treat one another in SpeakCircle?',
+    question: 'How should you ask to speak during a live community voice meeting?',
     options: [
-      'With respect, kindness, and courtesy',
-      'Only be polite to people you already know',
-      'Argue aggressively whenever you disagree'
+      'Interrupt whoever is currently talking',
+      'Press "Request to Talk" and wait for the leader to accept you onto the stage',
+      'Spam reactions and files in the chat until noticed'
+    ],
+    correctIndex: 1
+  },
+  {
+    id: 'q3',
+    question: 'Is it acceptable to record a meeting or share another member\'s personal details without permission?',
+    options: [
+      'No—everyone\'s privacy and consent must always be respected',
+      'Yes, as long as you share it only with friends',
+      'Yes, if the meeting is about an interesting topic'
     ],
     correctIndex: 0
   },
   {
-    id: 'q3',
-    question: 'Is it allowed to share someone\'s private information without permission?',
+    id: 'q4',
+    question: 'What kind of files and messages are allowed in community chats?',
     options: [
-      'Yes, if it makes the conversation interesting',
-      'No—everyone\'s privacy must be respected',
-      'Only inside scheduled events'
+      'Any promotional spam links or unverified executables',
+      'Helpful, safe, relevant messages, pictures, and files shared honestly',
+      'Copying another community\'s project and claiming it as your own'
+    ],
+    correctIndex: 1
+  },
+  {
+    id: 'q5',
+    question: 'How does joining a community work on Gather & Build?',
+    options: [
+      'You demand immediate leader access without introducing yourself',
+      'You request to join, have a respectful conversation with the community leader, and respect their decision',
+      'You bypass the language section to enter communities in other languages'
     ],
     correctIndex: 1
   }
 ];
 
 const DEFAULT_SETTINGS = {
-  siteName: 'SpeakCircle',
-  tagline: 'Gather, talk, and share the stage together.',
+  siteName: 'Gather & Build',
+  tagline: 'Build focused communities, share ideas, and grow together in your language.',
   announcement: '',
   allowRegistrations: true,
   allowUserRooms: true,
   maintenanceMode: false,
   maxRoomsPerUser: 5,
   emptyRoomTimeoutMinutes: 10,
-  topics: ['General', 'Tech', 'Study', 'Hangout', 'Creative', 'Music'],
+  topics: ['IT & Tech', 'Business', 'Study & Science', 'Books & Ideas', 'Creative & Art', 'Languages', 'General'],
   welcomeRulesMessage:
     "We are very happy that you wish to join our circle of cultured and knowledgeable people. However, before entering, please read our website's rules and pass a simple quiz to confirm that you have understood them.",
   rules: DEFAULT_RULES.slice(),
@@ -81,7 +117,6 @@ const pgPool = process.env.DATABASE_URL
     })
   : null;
 
-// Optional SMTP mailer for real 5-digit Gmail verification emails
 function createMailTransport() {
   const user = String(process.env.SMTP_USER || '').trim();
   const pass = String(process.env.SMTP_PASS || '').trim();
@@ -103,6 +138,12 @@ function createMailTransport() {
 }
 
 const mailTransport = createMailTransport();
+const RESEND_API_KEY = String(process.env.RESEND_API_KEY || '').trim();
+const RESEND_FROM = String(process.env.RESEND_FROM || 'Gather & Build <onboarding@resend.dev>').trim();
+
+function isRealEmailConfigured() {
+  return Boolean(mailTransport || RESEND_API_KEY);
+}
 
 // Optional Google Drive Backup (uses your 4 TB Google One / Drive storage via Drive API v3)
 const GDRIVE_CONFIG = {
@@ -110,7 +151,7 @@ const GDRIVE_CONFIG = {
   clientSecret: String(process.env.GDRIVE_CLIENT_SECRET || '').trim(),
   refreshToken: String(process.env.GDRIVE_REFRESH_TOKEN || '').trim(),
   folderId: String(process.env.GDRIVE_FOLDER_ID || '').trim(),
-  fileName: String(process.env.GDRIVE_BACKUP_FILE || 'speakcircle-backup.json').trim()
+  fileName: String(process.env.GDRIVE_BACKUP_FILE || 'gather-and-build-backup.json').trim()
 };
 
 function isGoogleDriveConfigured() {
@@ -242,13 +283,11 @@ async function restoreFromGoogleDrive() {
   db = normalizeDbObject(parsed);
   ensureDataDir();
   fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf8');
-  return { restored: true, usersCount: db.users.length, roomsCount: db.rooms.length };
+  return { restored: true, usersCount: db.users.length, communitiesCount: db.communities.length };
 }
 
 function scheduleGoogleDriveAutoBackup() {
-  if (!isGoogleDriveConfigured()) return;
-  if (gdriveSyncTimer) return;
-  // Batch Google Drive writes every 2 minutes to avoid API rate limits
+  if (!isGoogleDriveConfigured() || gdriveSyncTimer) return;
   gdriveSyncTimer = setTimeout(async () => {
     gdriveSyncTimer = null;
     try {
@@ -272,20 +311,15 @@ function normalizeQuiz(rawQuiz) {
   }
   const cleaned = rawQuiz
     .map((q, idx) => {
-      const question = String(q && q.question || '').trim().slice(0, 220);
+      const question = String((q && q.question) || '').trim().slice(0, 240);
       const options = Array.isArray(q && q.options)
-        ? q.options.map((o) => String(o || '').trim().slice(0, 140)).filter(Boolean)
+        ? q.options.map((o) => String(o || '').trim().slice(0, 160)).filter(Boolean)
         : [];
       const correctIndex = Number.isInteger(Number(q && q.correctIndex))
         ? Math.max(0, Math.min(options.length - 1, Number(q.correctIndex)))
         : 0;
       if (!question || options.length < 2) return null;
-      return {
-        id: String((q && q.id) || `q${idx + 1}`),
-        question,
-        options,
-        correctIndex
-      };
+      return { id: String((q && q.id) || `q${idx + 1}`), question, options, correctIndex };
     })
     .filter(Boolean);
 
@@ -297,11 +331,11 @@ function normalizeQuiz(rawQuiz) {
 function normalizeSettings(raw) {
   const s = raw && typeof raw === 'object' ? raw : {};
   const topics = Array.isArray(s.topics) && s.topics.length > 0
-    ? s.topics.map((t) => String(t).trim().slice(0, 24)).filter(Boolean)
+    ? s.topics.map((t) => String(t).trim().slice(0, 28)).filter(Boolean)
     : DEFAULT_SETTINGS.topics.slice();
 
   const rules = Array.isArray(s.rules) && s.rules.length > 0
-    ? s.rules.map((r) => String(r).trim().slice(0, 300)).filter(Boolean)
+    ? s.rules.map((r) => String(r).trim().slice(0, 360)).filter(Boolean)
     : DEFAULT_RULES.slice();
 
   return {
@@ -328,7 +362,11 @@ function createEmptyDb() {
   return {
     users: [],
     sessions: {},
-    rooms: [],
+    communities: [],
+    communityMessages: {},
+    joinRequests: [],
+    posts: [],
+    leaderChats: [],
     notifications: {},
     settings: normalizeSettings(DEFAULT_SETTINGS),
     activityLog: []
@@ -341,31 +379,40 @@ function normalizeDbObject(parsed) {
     ? parsed.users.map((u) => ({
         ...u,
         email: String(u.email || '').trim().toLowerCase(),
+        language: VALID_LANG_CODES.has(u.language) ? u.language : 'en',
         bio: String(u.bio || '').trim().slice(0, 280),
         avatarImage: typeof u.avatarImage === 'string' ? u.avatarImage : '',
         role: u.role === 'admin' ? 'admin' : 'user',
         banned: Boolean(u.banned),
-        rulesPassed: typeof u.rulesPassed === 'boolean' ? u.rulesPassed : true,
-        authProvider: u.authProvider || 'gmail'
+        rulesPassed: typeof u.rulesPassed === 'boolean' ? u.rulesPassed : true
       }))
     : [];
 
-  const rooms = Array.isArray(parsed.rooms)
-    ? parsed.rooms.map((r) => ({
-        ...r,
-        status: r.status === 'scheduled' ? 'scheduled' : 'open',
-        scheduledFor: r.scheduledFor ? Number(r.scheduledFor) : null,
-        openStageIfHostAway: Boolean(r.openStageIfHostAway),
-        reminders: Array.isArray(r.reminders) ? r.reminders : [],
-        openedAt: r.openedAt || r.createdAt || Date.now(),
-        emptySince: r.status === 'scheduled' ? null : (r.emptySince || Date.now())
+  const communities = Array.isArray(parsed.communities)
+    ? parsed.communities.map((c) => ({
+        ...c,
+        language: VALID_LANG_CODES.has(c.language) ? c.language : 'en',
+        memberIds: Array.isArray(c.memberIds) ? Array.from(new Set([c.leaderId, ...c.memberIds])) : [c.leaderId],
+        streakDays: Number.isFinite(Number(c.streakDays)) ? Number(c.streakDays) : 0,
+        lastMeetingDate: c.lastMeetingDate || null,
+        goals: Array.isArray(c.goals) ? c.goals : [],
+        voiceStatus: c.voiceStatus === 'open' || c.voiceStatus === 'scheduled' ? c.voiceStatus : 'idle',
+        voiceScheduledFor: c.voiceScheduledFor ? Number(c.voiceScheduledFor) : null,
+        voiceOpenedAt: c.voiceOpenedAt ? Number(c.voiceOpenedAt) : null,
+        voiceEmptySince: c.voiceStatus === 'open' ? (c.voiceEmptySince || Date.now()) : null,
+        openStageIfHostAway: Boolean(c.openStageIfHostAway),
+        reminders: Array.isArray(c.reminders) ? c.reminders : []
       }))
     : [];
 
   return {
     users,
     sessions: parsed.sessions && typeof parsed.sessions === 'object' ? parsed.sessions : {},
-    rooms,
+    communities,
+    communityMessages: parsed.communityMessages && typeof parsed.communityMessages === 'object' ? parsed.communityMessages : {},
+    joinRequests: Array.isArray(parsed.joinRequests) ? parsed.joinRequests : [],
+    posts: Array.isArray(parsed.posts) ? parsed.posts : [],
+    leaderChats: Array.isArray(parsed.leaderChats) ? parsed.leaderChats : [],
     notifications: parsed.notifications && typeof parsed.notifications === 'object' ? parsed.notifications : {},
     settings: normalizeSettings(parsed.settings),
     activityLog: Array.isArray(parsed.activityLog) ? parsed.activityLog : []
@@ -437,12 +484,11 @@ async function initPersistence() {
     }
   }
 
-  // If no Postgres and local DB is empty, automatically restore from Google Drive if configured!
   if (isGoogleDriveConfigured() && db.users.length === 0) {
     try {
       const result = await restoreFromGoogleDrive();
       if (result.restored) {
-        console.log(`Restored ${result.usersCount} user(s) and ${result.roomsCount} event(s) from Google Drive.`);
+        console.log(`Restored ${result.usersCount} user(s) and ${result.communitiesCount} community(ies) from Google Drive.`);
       }
     } catch (err) {
       lastGDriveError = err.message;
@@ -487,6 +533,11 @@ function pickAvatarColor(seedStr) {
   return AVATAR_COLORS[sum];
 }
 
+function getLanguageLabel(code) {
+  const found = LANGUAGES.find((l) => l.code === code);
+  return found ? found.label : 'English';
+}
+
 function validateUsernameFormat(username) {
   return /^[a-z0-9_]{3,24}$/.test(username);
 }
@@ -499,12 +550,37 @@ function validateAvatarImage(img) {
   if (img === '' || img === null || img === undefined) return { ok: true, value: '' };
   if (typeof img !== 'string') return { ok: false, error: 'Invalid image format.' };
   if (!/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(img)) {
-    return { ok: false, error: 'Profile image must be a JPG, PNG, or WebP photo.' };
+    return { ok: false, error: 'Image must be a JPG, PNG, or WebP photo.' };
   }
-  if (img.length > 420000) {
-    return { ok: false, error: 'Profile image is too large. Please choose a smaller photo.' };
+  if (img.length > 600000) {
+    return { ok: false, error: 'Image is too large. Please choose a smaller photo.' };
   }
   return { ok: true, value: img };
+}
+
+function validateAttachment(att) {
+  if (!att) return { ok: true, value: null };
+  if (typeof att !== 'object') return { ok: false, error: 'Invalid attachment.' };
+  const name = String(att.name || 'file').trim().slice(0, 120);
+  const mimeType = String(att.mimeType || 'application/octet-stream').trim().slice(0, 80);
+  const dataUrl = String(att.dataUrl || '');
+  const size = Number(att.size) || 0;
+
+  if (!dataUrl.startsWith('data:') || !dataUrl.includes(';base64,')) {
+    return { ok: false, error: 'Invalid file encoding.' };
+  }
+  // Reject executable/script files for safety
+  if (/\.(exe|bat|cmd|msi|ps1|sh|vbs|js|scr)$/i.test(name)) {
+    return { ok: false, error: 'Executable script files are not permitted for safety.' };
+  }
+  if (dataUrl.length > 2600000) {
+    return { ok: false, error: 'File is too large (maximum ~1.8 MB per attachment).' };
+  }
+  const isImage = /^data:image\/(jpeg|jpg|png|webp|gif);base64,/.test(dataUrl);
+  return {
+    ok: true,
+    value: { name, mimeType, size, dataUrl, isImage }
+  };
 }
 
 function isUsernameTaken(username, excludeUserId = null) {
@@ -512,18 +588,37 @@ function isUsernameTaken(username, excludeUserId = null) {
   return db.users.some((u) => u.username === normalized && u.id !== excludeUserId);
 }
 
+function getLedCommunities(userId) {
+  return db.communities.filter((c) => c.leaderId === userId);
+}
+
+function getUserCommunity(userId) {
+  return db.communities.find((c) => c.leaderId === userId || (Array.isArray(c.memberIds) && c.memberIds.includes(userId))) || null;
+}
+
+function isAnyCommunityLeader(userId) {
+  return db.communities.some((c) => c.leaderId === userId);
+}
+
 function sanitizeUser(user, includePrivate = true) {
+  const ledCount = getLedCommunities(user.id).length;
+  const myComm = getUserCommunity(user.id);
   const base = {
     id: user.id,
     name: user.name,
     username: user.username,
+    language: user.language || 'en',
+    languageLabel: getLanguageLabel(user.language || 'en'),
     bio: user.bio || '',
     role: user.role === 'admin' ? 'admin' : 'user',
+    isLeader: ledCount > 0,
+    ledCommunityCount: ledCount,
+    currentCommunityId: myComm ? myComm.id : null,
+    currentCommunityName: myComm ? myComm.name : null,
     banned: Boolean(user.banned),
     rulesPassed: Boolean(user.rulesPassed),
     avatarColor: user.avatarColor,
     avatarImage: user.avatarImage || '',
-    authProvider: user.authProvider || 'gmail',
     createdAt: user.createdAt
   };
   if (includePrivate) {
@@ -537,6 +632,7 @@ function bootstrapEnvAdmin() {
   const envPassword = String(process.env.ADMIN_PASSWORD || '');
   const envName = String(process.env.ADMIN_NAME || 'Site Admin').trim();
   const envEmail = String(process.env.ADMIN_EMAIL || `${envUsername}@gmail.com`).trim().toLowerCase();
+  const envLang = VALID_LANG_CODES.has(process.env.ADMIN_LANGUAGE) ? process.env.ADMIN_LANGUAGE : 'en';
 
   if (!envUsername) return;
 
@@ -556,11 +652,11 @@ function bootstrapEnvAdmin() {
       name: envName || 'Site Admin',
       username: envUsername,
       email: envEmail,
+      language: envLang,
       bio: 'Site Administrator',
       role: 'admin',
       banned: false,
       rulesPassed: true,
-      authProvider: 'gmail',
       passwordHash: hashPassword(envPassword),
       avatarColor: pickAvatarColor(envUsername),
       avatarImage: '',
@@ -572,8 +668,7 @@ function bootstrapEnvAdmin() {
   }
 }
 
-// Temporary in-memory auth verification store
-const pendingGmailCodes = new Map(); // email -> { code, name, username, passwordHash, expiresAt }
+const pendingGmailCodes = new Map();
 
 function extractToken(req) {
   const auth = req.headers.authorization || '';
@@ -593,12 +688,8 @@ function getUserFromToken(token) {
 function requireAuth(req, res, next) {
   const token = extractToken(req);
   const user = getUserFromToken(token);
-  if (!user) {
-    return res.status(401).json({ error: 'Please log in to continue.' });
-  }
-  if (user.banned) {
-    return res.status(403).json({ error: 'Your account has been suspended by an administrator.' });
-  }
+  if (!user) return res.status(401).json({ error: 'Please log in to continue.' });
+  if (user.banned) return res.status(403).json({ error: 'Your account has been suspended by an administrator.' });
   if (db.settings.maintenanceMode && user.role !== 'admin') {
     return res.status(503).json({
       error: 'The site is currently in maintenance mode. Please check back shortly.',
@@ -613,7 +704,7 @@ function requireAuth(req, res, next) {
 function requireRulesPassed(req, res, next) {
   if (!req.user.rulesPassed) {
     return res.status(403).json({
-      error: 'Please read the website rules and pass the simple quiz before accessing events.',
+      error: 'Please read the website rules and pass the 5-question quiz first.',
       requiresRules: true
     });
   }
@@ -623,9 +714,7 @@ function requireRulesPassed(req, res, next) {
 function requireAdmin(req, res, next) {
   const token = extractToken(req);
   const user = getUserFromToken(token);
-  if (!user) {
-    return res.status(401).json({ error: 'Please log in to continue.' });
-  }
+  if (!user) return res.status(401).json({ error: 'Please log in to continue.' });
   if (user.banned || user.role !== 'admin') {
     return res.status(403).json({ error: 'Administrator access required.' });
   }
@@ -635,7 +724,7 @@ function requireAdmin(req, res, next) {
 }
 
 // =========================================================
-// Notifications Helper (Main Bell — NOT for speak requests)
+// Notifications Helper
 // =========================================================
 function getUserNotifications(userId) {
   if (!Array.isArray(db.notifications[userId])) {
@@ -644,14 +733,15 @@ function getUserNotifications(userId) {
   return db.notifications[userId];
 }
 
-function pushUserNotification(userId, { type = 'info', title, message, roomId = null }) {
+function pushUserNotification(userId, { type = 'info', title, message, communityId = null, collabId = null }) {
   const list = getUserNotifications(userId);
   const item = {
     id: crypto.randomUUID(),
     type,
     title: String(title || 'Notification'),
     message: String(message || ''),
-    roomId,
+    communityId,
+    collabId,
     read: false,
     createdAt: Date.now()
   };
@@ -659,7 +749,6 @@ function pushUserNotification(userId, { type = 'info', title, message, roomId = 
   if (list.length > 50) list.length = 50;
   saveDb();
 
-  // Push live over WebSocket if user is connected
   for (const client of allClients) {
     if (client.user && client.user.id === userId) {
       sendWs(client, {
@@ -673,72 +762,146 @@ function pushUserNotification(userId, { type = 'info', title, message, roomId = 
 }
 
 // =========================================================
-// Live Room State & WebSockets
+// Live Voice Rooms & WebSockets (scoped per Community & Language)
 // =========================================================
-const liveRooms = new Map();
+const liveRooms = new Map(); // communityId -> { participants: Map<userId, state> }
 const allClients = new Set();
 
-function getOrCreateLiveRoom(roomId) {
-  if (!liveRooms.has(roomId)) {
-    liveRooms.set(roomId, {
-      participants: new Map(),
-      chat: []
-    });
+function getOrCreateLiveRoom(communityId) {
+  if (!liveRooms.has(communityId)) {
+    liveRooms.set(communityId, { participants: new Map() });
   }
-  return liveRooms.get(roomId);
+  return liveRooms.get(communityId);
 }
 
-function getHostInfoForRoom(room) {
-  const host = db.users.find((u) => u.id === room.hostId);
+function getCommunityMessages(communityId) {
+  if (!Array.isArray(db.communityMessages[communityId])) {
+    db.communityMessages[communityId] = [];
+  }
+  return db.communityMessages[communityId];
+}
+
+function getTodayDateString() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function getYesterdayDateString() {
+  const d = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  return d.toISOString().slice(0, 10);
+}
+
+function recordCommunityMeetingStreak(comm) {
+  const today = getTodayDateString();
+  if (comm.lastMeetingDate === today) return false;
+  const yesterday = getYesterdayDateString();
+  if (comm.lastMeetingDate === yesterday) {
+    comm.streakDays = (comm.streakDays || 0) + 1;
+  } else {
+    comm.streakDays = 1;
+  }
+  comm.lastMeetingDate = today;
+  saveDb();
+  return true;
+}
+
+function getLeaderInfo(comm) {
+  const leader = db.users.find((u) => u.id === comm.leaderId);
   return {
-    hostName: host ? host.name : room.hostName,
-    hostUsername: host ? host.username : (room.hostUsername || ''),
-    hostAvatarColor: host ? host.avatarColor : room.hostAvatarColor,
-    hostAvatarImage: host ? (host.avatarImage || '') : (room.hostAvatarImage || '')
+    leaderName: leader ? leader.name : comm.leaderName,
+    leaderUsername: leader ? leader.username : (comm.leaderUsername || ''),
+    leaderAvatarColor: leader ? leader.avatarColor : comm.leaderAvatarColor,
+    leaderAvatarImage: leader ? (leader.avatarImage || '') : (comm.leaderAvatarImage || '')
   };
 }
 
-function serializeRoomSummary(room, viewerUserId = null) {
-  const live = liveRooms.get(room.id);
+function serializeCommunitySummary(comm, viewerUser = null) {
+  const live = liveRooms.get(comm.id);
   const participants = live ? Array.from(live.participants.values()) : [];
   const speakerCount = participants.filter((p) => p.role === 'host' || p.role === 'speaker').length;
   const requestCount = participants.filter((p) => p.role === 'listener' && p.wantsToTalk).length;
-  const hostInfo = getHostInfoForRoom(room);
-  const reminders = Array.isArray(room.reminders) ? room.reminders : [];
+  const leaderInfo = getLeaderInfo(comm);
+  const uid = viewerUser ? viewerUser.id : null;
+  const isMember = uid ? (comm.memberIds.includes(uid) || comm.leaderId === uid) : false;
+  const isLeader = uid ? comm.leaderId === uid : false;
+  const canModerate = Boolean(isLeader || (viewerUser && viewerUser.role === 'admin'));
+  const myPendingRequest = uid
+    ? db.joinRequests.find((jr) => jr.communityId === comm.id && jr.applicantId === uid && jr.status === 'pending')
+    : null;
+  const pendingJoinCount = db.joinRequests.filter((jr) => jr.communityId === comm.id && jr.status === 'pending').length;
 
   return {
-    id: room.id,
-    code: room.code,
-    title: room.title,
-    description: room.description,
-    topic: room.topic,
-    status: room.status === 'scheduled' ? 'scheduled' : 'open',
-    scheduledFor: room.scheduledFor || null,
-    openStageIfHostAway: Boolean(room.openStageIfHostAway),
-    openedAt: room.openedAt || room.createdAt,
-    emptySince: participants.length === 0 && room.status === 'open' ? (room.emptySince || Date.now()) : null,
-    hostId: room.hostId,
-    ...hostInfo,
-    createdAt: room.createdAt,
+    id: comm.id,
+    code: comm.code,
+    name: comm.name,
+    purpose: comm.purpose || '',
+    description: comm.description || '',
+    topic: comm.topic,
+    language: comm.language,
+    languageLabel: getLanguageLabel(comm.language),
+    leaderId: comm.leaderId,
+    ...leaderInfo,
+    memberCount: comm.memberIds.length,
+    streakDays: comm.streakDays || 0,
+    lastMeetingDate: comm.lastMeetingDate,
+    goals: comm.goals || [],
+    voiceStatus: comm.voiceStatus || 'idle',
+    voiceScheduledFor: comm.voiceScheduledFor || null,
+    voiceOpenedAt: comm.voiceOpenedAt || null,
+    openStageIfHostAway: Boolean(comm.openStageIfHostAway),
+    reminderCount: (comm.reminders || []).length,
+    isReminded: uid ? (comm.reminders || []).includes(uid) : false,
     participantCount: participants.length,
     speakerCount,
-    requestCount,
-    reminderCount: reminders.length,
-    isReminded: viewerUserId ? reminders.includes(viewerUserId) : false,
+    speakRequestCount: requestCount,
+    isMember,
+    isLeader,
+    canModerate,
+    myPendingRequestId: myPendingRequest ? myPendingRequest.id : null,
+    pendingJoinCount: canModerate ? pendingJoinCount : 0,
+    createdAt: comm.createdAt,
     participantsPreview: participants.slice(0, 5).map((p) => ({
       userId: p.userId,
       name: p.name,
       username: p.username,
       avatarColor: p.avatarColor,
-      avatarImage: p.avatarImage || '',
-      role: p.role
+      avatarImage: p.avatarImage || ''
     }))
   };
 }
 
-function serializeRoomDetail(room) {
-  const live = getOrCreateLiveRoom(room.id);
-  const hostPresent = live.participants.has(room.hostId);
+function serializeCommunityDetail(comm, viewerUser) {
+  const summary = serializeCommunitySummary(comm, viewerUser);
+  const members = comm.memberIds
+    .map((mid) => db.users.find((u) => u.id === mid && !u.banned))
+    .filter(Boolean)
+    .map((u) => ({
+      id: u.id,
+      name: u.name,
+      username: u.username,
+      avatarColor: u.avatarColor,
+      avatarImage: u.avatarImage || '',
+      isLeader: u.id === comm.leaderId,
+      role: u.role
+    }));
+
+  const isMod = viewerUser && (comm.leaderId === viewerUser.id || viewerUser.role === 'admin');
+  const joinRequests = isMod
+    ? db.joinRequests.filter((jr) => jr.communityId === comm.id && jr.status === 'pending')
+    : db.joinRequests.filter((jr) => jr.communityId === comm.id && jr.applicantId === viewerUser.id && jr.status === 'pending');
+
+  const messages = summary.isMember || isMod ? getCommunityMessages(comm.id) : [];
+
+  return {
+    community: summary,
+    members,
+    joinRequests,
+    messages
+  };
+}
+
+function serializeVoiceRoomDetail(comm) {
+  const live = getOrCreateLiveRoom(comm.id);
+  const hostPresent = live.participants.has(comm.leaderId);
 
   const participants = Array.from(live.participants.values()).map((p) => ({
     userId: p.userId,
@@ -761,11 +924,11 @@ function serializeRoomDetail(room) {
     .sort((a, b) => (a.requestedAt || 0) - (b.requestedAt || 0));
 
   return {
-    room: serializeRoomSummary(room),
+    community: serializeCommunitySummary(comm),
     hostPresent,
     participants,
     speakRequests,
-    chat: live.chat
+    chat: getCommunityMessages(comm.id)
   };
 }
 
@@ -781,28 +944,61 @@ function broadcastAllClients(payload) {
   }
 }
 
-function getRoomsListsForUser(userId = null) {
-  const openEvents = db.rooms
-    .filter((r) => r.status !== 'scheduled')
-    .sort((a, b) => (b.openedAt || b.createdAt) - (a.openedAt || a.createdAt))
-    .map((r) => serializeRoomSummary(r, userId));
-
-  const scheduledEvents = db.rooms
-    .filter((r) => r.status === 'scheduled')
-    .sort((a, b) => (a.scheduledFor || 0) - (b.scheduledFor || 0))
-    .map((r) => serializeRoomSummary(r, userId));
-
-  return { openEvents, scheduledEvents, rooms: openEvents };
+function broadcastLanguageCommunities(language) {
+  for (const client of allClients) {
+    if (!client.user) continue;
+    if (client.user.language === language || client.user.role === 'admin') {
+      const list = db.communities
+        .filter((c) => c.language === client.user.language)
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .map((c) => serializeCommunitySummary(c, client.user));
+      sendWs(client, { type: 'communities_updated', communities: list });
+    }
+  }
 }
 
-function broadcastLobbyRooms() {
+function broadcastCommunityEvent(communityId, payload, excludeUserId = null) {
+  const comm = db.communities.find((c) => c.id === communityId);
+  if (!comm) return;
   for (const client of allClients) {
-    const uid = client.user ? client.user.id : null;
-    sendWs(client, {
-      type: 'rooms_updated',
-      ...getRoomsListsForUser(uid)
-    });
+    if (!client.user) continue;
+    if (excludeUserId && client.user.id === excludeUserId) continue;
+    const allowed = comm.memberIds.includes(client.user.id) || comm.leaderId === client.user.id || client.user.role === 'admin';
+    if (allowed) {
+      sendWs(client, payload);
+    }
   }
+}
+
+function broadcastToVoiceRoom(communityId, payload, excludeUserId = null) {
+  const live = liveRooms.get(communityId);
+  if (!live) return;
+  for (const [uid, participant] of live.participants.entries()) {
+    if (excludeUserId && uid === excludeUserId) continue;
+    sendWs(participant.ws, payload);
+  }
+}
+
+function broadcastVoiceRoomState(communityId) {
+  const comm = db.communities.find((c) => c.id === communityId);
+  if (!comm) return;
+  const detail = serializeVoiceRoomDetail(comm);
+  broadcastToVoiceRoom(communityId, {
+    type: 'room_state',
+    ...detail
+  });
+}
+
+function getPublicSettings() {
+  return {
+    ...db.settings,
+    languages: LANGUAGES,
+    smtpConfigured: isRealEmailConfigured(),
+    storageMode: pgPool ? 'postgres' : (isGoogleDriveConfigured() ? 'google-drive-backup' : 'local-json'),
+    googleDriveConfigured: isGoogleDriveConfigured(),
+    lastGDriveBackupAt,
+    lastGDriveError
+  };
 }
 
 function broadcastSiteConfig() {
@@ -812,67 +1008,80 @@ function broadcastSiteConfig() {
   });
 }
 
-function getPublicSettings() {
-  return {
-    ...db.settings,
-    smtpConfigured: Boolean(mailTransport),
-    storageMode: pgPool ? 'postgres' : (isGoogleDriveConfigured() ? 'google-drive-backup' : 'local-json'),
-    googleDriveConfigured: isGoogleDriveConfigured(),
-    lastGDriveBackupAt,
-    lastGDriveError
-  };
-}
-
-function broadcastToRoom(roomId, payload, excludeUserId = null) {
-  const live = liveRooms.get(roomId);
-  if (!live) return;
-  for (const [uid, participant] of live.participants.entries()) {
-    if (excludeUserId && uid === excludeUserId) continue;
-    sendWs(participant.ws, payload);
-  }
-}
-
-function broadcastRoomState(roomId) {
-  const room = db.rooms.find((r) => r.id === roomId);
-  if (!room) return;
-  const detail = serializeRoomDetail(room);
-  broadcastToRoom(roomId, {
-    type: 'room_state',
-    ...detail
-  });
-}
-
-function removeUserFromCurrentRoom(ws) {
-  const roomId = ws.currentRoomId;
-  if (!roomId) return;
+function removeUserFromCurrentVoiceRoom(ws) {
+  const commId = ws.currentRoomId;
+  if (!commId) return;
   ws.currentRoomId = null;
 
-  const live = liveRooms.get(roomId);
+  const live = liveRooms.get(commId);
   if (!live) return;
 
   const existing = live.participants.get(ws.user.id);
   if (existing && existing.ws === ws) {
     live.participants.delete(ws.user.id);
-    const room = db.rooms.find((r) => r.id === roomId);
-    if (room && live.participants.size === 0 && room.status === 'open') {
-      room.emptySince = Date.now();
+    const comm = db.communities.find((c) => c.id === commId);
+    if (comm && live.participants.size === 0 && comm.voiceStatus === 'open') {
+      comm.voiceEmptySince = Date.now();
       saveDb();
     }
-    broadcastToRoom(roomId, {
+    broadcastToVoiceRoom(commId, {
       type: 'peer_left',
       userId: ws.user.id,
       name: ws.user.name
     });
-    broadcastRoomState(roomId);
-    broadcastLobbyRooms();
+    broadcastVoiceRoomState(commId);
+    if (comm) broadcastLanguageCommunities(comm.language);
   }
+}
+
+function closeCommunityVoiceRoom(comm, actorName = 'Leader', reason = null) {
+  broadcastToVoiceRoom(comm.id, {
+    type: 'room_ended',
+    communityId: comm.id,
+    title: comm.name,
+    byName: actorName,
+    reason
+  });
+  const live = liveRooms.get(comm.id);
+  if (live) {
+    for (const p of live.participants.values()) {
+      if (p.ws) p.ws.currentRoomId = null;
+    }
+    liveRooms.delete(comm.id);
+  }
+  comm.voiceStatus = 'idle';
+  comm.voiceScheduledFor = null;
+  comm.voiceOpenedAt = null;
+  comm.voiceEmptySince = null;
+  saveDb();
+  broadcastLanguageCommunities(comm.language);
+}
+
+function deleteCommunityById(commId, actorName = 'Leader') {
+  const idx = db.communities.findIndex((c) => c.id === commId);
+  if (idx === -1) return null;
+  const comm = db.communities[idx];
+  closeCommunityVoiceRoom(comm, actorName, `Community "${comm.name}" was closed by ${actorName}.`);
+  delete db.communityMessages[comm.id];
+  db.joinRequests = db.joinRequests.filter((jr) => jr.communityId !== comm.id);
+  db.posts = db.posts.filter((p) => p.communityId !== comm.id);
+  db.communities.splice(idx, 1);
+  saveDb();
+  broadcastLanguageCommunities(comm.language);
+  return comm;
+}
+
+function isCommunityModerator(comm, user) {
+  return Boolean(comm && user && (comm.leaderId === user.id || user.role === 'admin'));
+}
+
+function canUserAccessLanguage(user, language) {
+  return Boolean(user && (user.language === language || user.role === 'admin'));
 }
 
 function revokeAllUserSessions(userId) {
   for (const [token, uid] of Object.entries(db.sessions)) {
-    if (uid === userId) {
-      delete db.sessions[token];
-    }
+    if (uid === userId) delete db.sessions[token];
   }
 }
 
@@ -880,148 +1089,159 @@ function disconnectUserSockets(userId, reasonMessage = 'Your session was ended b
   for (const client of Array.from(allClients)) {
     if (client.user && client.user.id === userId) {
       sendWs(client, { type: 'force_logout', message: reasonMessage });
-      removeUserFromCurrentRoom(client);
+      removeUserFromCurrentVoiceRoom(client);
       client.close(4003, 'Session terminated');
     }
   }
 }
 
-function forceCloseRoom(roomId, actorName = 'Host', reason = null) {
-  const idx = db.rooms.findIndex((r) => r.id === roomId);
-  if (idx === -1) return null;
-  const room = db.rooms[idx];
-
-  broadcastToRoom(room.id, {
-    type: 'room_ended',
-    roomId: room.id,
-    title: room.title,
-    byName: actorName,
-    reason
-  });
-
-  const live = liveRooms.get(room.id);
-  if (live) {
-    for (const p of live.participants.values()) {
-      if (p.ws) p.ws.currentRoomId = null;
-    }
-    liveRooms.delete(room.id);
-  }
-
-  db.rooms.splice(idx, 1);
-  saveDb();
-  broadcastLobbyRooms();
-  return room;
-}
-
-function isRoomModerator(room, user) {
-  return Boolean(room && user && (room.hostId === user.id || user.role === 'admin'));
-}
-
 // =========================================================
-// Background Scheduler: Auto-Open Scheduled Events & 10-Min Auto-Close
+// Background Scheduler: Auto-Open Scheduled Community Meetings & 10-Min Auto-Close
 // =========================================================
-function runEventLifecycleTick() {
+function runLifecycleTick() {
   const now = Date.now();
   const timeoutMs = (db.settings.emptyRoomTimeoutMinutes || 10) * 60 * 1000;
-  let changed = false;
+  const touchedLanguages = new Set();
 
-  // 1. Auto-open Scheduled Events when their start time arrives (even if host is away!)
-  for (const room of db.rooms) {
-    if (room.status === 'scheduled' && room.scheduledFor && room.scheduledFor <= now) {
-      room.status = 'open';
-      room.openedAt = now;
-      room.emptySince = now;
-      getOrCreateLiveRoom(room.id);
-      changed = true;
+  for (const comm of db.communities) {
+    // 1. Auto-open scheduled meeting even if leader hasn't joined yet
+    if (comm.voiceStatus === 'scheduled' && comm.voiceScheduledFor && comm.voiceScheduledFor <= now) {
+      comm.voiceStatus = 'open';
+      comm.voiceOpenedAt = now;
+      comm.voiceEmptySince = now;
+      getOrCreateLiveRoom(comm.id);
+      touchedLanguages.add(comm.language);
 
-      logActivity('event_auto_opened', `Scheduled event "${room.title}" opened automatically.`, 'Scheduler');
+      logActivity('meeting_auto_opened', `Scheduled meeting for "${comm.name}" opened automatically.`, 'Scheduler');
 
-      // Notify host and all reminded subscribers
-      const recipients = new Set([room.hostId, ...(room.reminders || [])]);
+      const recipients = new Set([comm.leaderId, ...comm.memberIds, ...(comm.reminders || [])]);
       for (const uid of recipients) {
         if (!db.users.some((u) => u.id === uid)) continue;
         pushUserNotification(uid, {
           type: 'event_started',
-          title: 'Scheduled Event Started!',
-          message: `"${room.title}" is now open—you can join right away!`,
-          roomId: room.id
+          title: 'Community Meeting Started!',
+          message: `The scheduled meeting for "${comm.name}" is now live.`,
+          communityId: comm.id
         });
       }
     }
-  }
 
-  // 2. Auto-close Open Events that have had 0 visitors for 10 continuous minutes
-  const toClose = [];
-  for (const room of db.rooms) {
-    if (room.status !== 'open') continue;
-    const live = liveRooms.get(room.id);
-    const count = live ? live.participants.size : 0;
-
-    if (count > 0) {
-      if (room.emptySince !== null) {
-        room.emptySince = null;
-        changed = true;
-      }
-    } else {
-      if (!room.emptySince) {
-        room.emptySince = now;
-        changed = true;
-      } else if (now - room.emptySince >= timeoutMs) {
-        toClose.push(room);
+    // 2. Auto-close empty open voice meeting after 10 continuous minutes
+    if (comm.voiceStatus === 'open') {
+      const live = liveRooms.get(comm.id);
+      const count = live ? live.participants.size : 0;
+      if (count > 0) {
+        if (comm.voiceEmptySince !== null) {
+          comm.voiceEmptySince = null;
+          touchedLanguages.add(comm.language);
+        }
+      } else {
+        if (!comm.voiceEmptySince) {
+          comm.voiceEmptySince = now;
+          touchedLanguages.add(comm.language);
+        } else if (now - comm.voiceEmptySince >= timeoutMs) {
+          const mins = db.settings.emptyRoomTimeoutMinutes || 10;
+          closeCommunityVoiceRoom(comm, 'System', `Meeting auto-closed after ${mins} minutes with no visitors.`);
+          logActivity('meeting_auto_closed', `Meeting for "${comm.name}" auto-closed after ${mins} min empty.`, 'Scheduler');
+          if (db.users.some((u) => u.id === comm.leaderId)) {
+            pushUserNotification(comm.leaderId, {
+              type: 'event_auto_closed',
+              title: 'Community Meeting Auto-Closed',
+              message: `Your community "${comm.name}" voice room closed automatically because no one visited for ${mins} minutes.`,
+              communityId: comm.id
+            });
+          }
+          touchedLanguages.add(comm.language);
+        }
       }
     }
   }
 
-  for (const room of toClose) {
-    const mins = db.settings.emptyRoomTimeoutMinutes || 10;
-    forceCloseRoom(room.id, 'System', `Closed automatically after ${mins} minutes with no visitors.`);
-    logActivity(
-      'event_auto_closed',
-      `Event "${room.title}" auto-closed after ${mins} minutes with no visitors.`,
-      'Scheduler'
-    );
-    if (db.users.some((u) => u.id === room.hostId)) {
-      pushUserNotification(room.hostId, {
-        type: 'event_auto_closed',
-        title: 'Event Closed Automatically',
-        message: `Your event "${room.title}" was automatically closed because no one visited for ${mins} minutes.`
-      });
-    }
-  }
-
-  if (changed) {
+  if (touchedLanguages.size > 0) {
     saveDb();
-    broadcastLobbyRooms();
+    for (const lang of touchedLanguages) {
+      broadcastLanguageCommunities(lang);
+    }
   }
 
-  // 3. Clean up expired temporary verification codes
   for (const [email, entry] of pendingGmailCodes.entries()) {
     if (entry.expiresAt <= now) pendingGmailCodes.delete(email);
   }
 }
 
-setInterval(runEventLifecycleTick, 10000);
+setInterval(runLifecycleTick, 10000);
+
+// =========================================================
+// Email Sender (Real Gmail SMTP or Resend API)
+// =========================================================
+async function sendVerificationEmail(toEmail, name, code) {
+  const subject = `Your ${db.settings.siteName} Verification Code: ${code}`;
+  const html = `
+    <div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">
+      <h2 style="color:#4F46E5;margin-top:0;">${db.settings.siteName}</h2>
+      <p>Hi <strong>${name}</strong>,</p>
+      <p>Enter this 5-digit verification code to verify your Gmail address and join ${db.settings.siteName}:</p>
+      <div style="font-size:32px;font-weight:800;letter-spacing:8px;text-align:center;padding:16px;background:#f5f7ff;border-radius:12px;color:#0f172a;margin:20px 0;">
+        ${code}
+      </div>
+      <p style="color:#64748b;font-size:13px;">This code expires in 10 minutes. If you didn't request this, you can safely ignore this email.</p>
+    </div>
+  `;
+
+  if (mailTransport) {
+    await mailTransport.sendMail({
+      from: `"${db.settings.siteName}" <${process.env.SMTP_USER}>`,
+      to: toEmail,
+      subject,
+      text: `Hi ${name}, your 5-digit verification code for ${db.settings.siteName} is ${code}. It expires in 10 minutes.`,
+      html
+    });
+    return 'email';
+  }
+
+  if (RESEND_API_KEY) {
+    const resp = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${RESEND_API_KEY}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        from: RESEND_FROM,
+        to: [toEmail],
+        subject,
+        html
+      })
+    });
+    if (!resp.ok) {
+      const txt = await resp.text();
+      throw new Error(`Email API error: ${txt.slice(0, 160)}`);
+    }
+    return 'email';
+  }
+
+  return 'none';
+}
 
 // =========================================================
 // Express App
 // =========================================================
 const app = express();
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '4mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Health Check
 app.get('/api/health', (req, res) => {
   res.json({
     ok: true,
     uptime: Math.floor(process.uptime()),
-    openEvents: db.rooms.filter((r) => r.status !== 'scheduled').length,
-    scheduledEvents: db.rooms.filter((r) => r.status === 'scheduled').length,
+    communities: db.communities.length,
+    liveMeetings: db.communities.filter((c) => c.voiceStatus === 'open').length,
     onlineClients: allClients.size,
-    storage: pgPool ? 'postgres' : 'local-json'
+    storage: pgPool ? 'postgres' : (isGoogleDriveConfigured() ? 'google-drive-backup' : 'local-json'),
+    smtpConfigured: isRealEmailConfigured()
   });
 });
 
-// Public Site Config
 app.get('/api/public/config', (req, res) => {
   res.json({
     settings: getPublicSettings(),
@@ -1029,19 +1249,14 @@ app.get('/api/public/config', (req, res) => {
   });
 });
 
-// Username Availability Check
 app.get('/api/auth/check-username', (req, res) => {
   const username = String(req.query.username || '').trim().toLowerCase();
   const token = extractToken(req);
   const currentUser = getUserFromToken(token);
 
   if (!validateUsernameFormat(username)) {
-    return res.json({
-      available: false,
-      reason: 'Use 3–24 lowercase letters, numbers, or underscores.'
-    });
+    return res.json({ available: false, reason: 'Use 3–24 lowercase letters, numbers, or underscores.' });
   }
-
   const taken = isUsernameTaken(username, currentUser ? currentUser.id : null);
   return res.json({
     available: !taken,
@@ -1049,10 +1264,9 @@ app.get('/api/auth/check-username', (req, res) => {
   });
 });
 
-// Step 1 of Gmail Registration: Request 5-Digit Verification Code
+// Gmail 5-Digit Verification Code Registration
 app.post('/api/auth/request-gmail-code', async (req, res) => {
   const isFirstUser = db.users.length === 0;
-
   if (!isFirstUser && db.settings.maintenanceMode) {
     return res.status(503).json({ error: 'The site is currently in maintenance mode.' });
   }
@@ -1063,6 +1277,7 @@ app.post('/api/auth/request-gmail-code', async (req, res) => {
   const name = String(req.body.name || '').trim();
   const username = String(req.body.username || '').trim().toLowerCase();
   const email = String(req.body.email || '').trim().toLowerCase();
+  const language = String(req.body.language || '').trim().toLowerCase();
   const password = String(req.body.password || '');
 
   if (name.length < 2 || name.length > 40) {
@@ -1073,6 +1288,9 @@ app.post('/api/auth/request-gmail-code', async (req, res) => {
   }
   if (!validateGmailFormat(email)) {
     return res.status(400).json({ error: 'Please register with a valid @gmail.com email address.' });
+  }
+  if (!VALID_LANG_CODES.has(language)) {
+    return res.status(400).json({ error: 'Please select your community language.' });
   }
   if (password.length < 4) {
     return res.status(400).json({ error: 'Password must be at least 4 characters.' });
@@ -1090,44 +1308,31 @@ app.post('/api/auth/request-gmail-code', async (req, res) => {
     name,
     username,
     email,
+    language,
     passwordHash: hashPassword(password),
     expiresAt: Date.now() + 10 * 60 * 1000
   });
 
-  if (mailTransport) {
+  if (isRealEmailConfigured()) {
     try {
-      await mailTransport.sendMail({
-        from: `"${db.settings.siteName}" <${process.env.SMTP_USER}>`,
-        to: email,
-        subject: `Your ${db.settings.siteName} Verification Code: ${code}`,
-        text: `Hi ${name},\n\nYour 5-digit verification code for ${db.settings.siteName} is: ${code}\n\nThis code expires in 10 minutes.\n\nWelcome!`,
-        html: `
-          <div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">
-            <h2 style="color:#4F46E5;margin-top:0;">${db.settings.siteName}</h2>
-            <p>Hi <strong>${name}</strong>,</p>
-            <p>Enter this one-time 5-digit verification code to confirm your Gmail address:</p>
-            <div style="font-size:32px;font-weight:800;letter-spacing:8px;text-align:center;padding:16px;background:#f5f7ff;border-radius:12px;color:#0f172a;margin:20px 0;">
-              ${code}
-            </div>
-            <p style="color:#64748b;font-size:13px;">This code expires in 10 minutes. If you didn't request this, you can safely ignore this email.</p>
-          </div>
-        `
-      });
-      return res.json({
-        ok: true,
-        email,
-        deliveryMode: 'email',
-        expiresInMinutes: 10
-      });
+      await sendVerificationEmail(email, name, code);
+      return res.json({ ok: true, email, deliveryMode: 'email', expiresInMinutes: 10 });
     } catch (err) {
-      console.error('SMTP email send failed:', err.message);
+      console.error('Email send error:', err.message);
       return res.status(502).json({
-        error: 'Failed to send verification email. Please check the server SMTP settings.'
+        error: 'Could not send verification email to your Gmail. Please check SMTP_USER and SMTP_PASS on the server.'
       });
     }
   }
 
-  // Fallback preview mode when SMTP_USER / SMTP_PASS are not configured yet
+  // Strict real email in production unless ALLOW_DEMO_EMAIL=true
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DEMO_EMAIL !== 'true') {
+    pendingGmailCodes.delete(email);
+    return res.status(503).json({
+      error: 'Real Gmail delivery is not configured on the server yet. Please add SMTP_USER (your Gmail) and SMTP_PASS (16-char Gmail App Password) in Render Environment.'
+    });
+  }
+
   return res.json({
     ok: true,
     email,
@@ -1137,7 +1342,6 @@ app.post('/api/auth/request-gmail-code', async (req, res) => {
   });
 });
 
-// Step 2 of Gmail Registration: Verify 5-Digit Code & Create Account
 app.post('/api/auth/verify-gmail-register', (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
   const code = String(req.body.code || '').trim();
@@ -1151,10 +1355,10 @@ app.post('/api/auth/verify-gmail-register', (req, res) => {
     return res.status(400).json({ error: 'Your 5-digit code expired. Please request a fresh code.' });
   }
   if (pending.code !== code) {
-    return res.status(400).json({ error: 'Incorrect 5-digit verification code. Please check and try again.' });
+    return res.status(400).json({ error: 'Incorrect 5-digit verification code. Please check your Gmail and try again.' });
   }
   if (isUsernameTaken(pending.username)) {
-    return res.status(409).json({ error: 'That username was just claimed by someone else. Please go back and pick another.' });
+    return res.status(409).json({ error: 'That username was just claimed. Please go back and pick another.' });
   }
   if (db.users.some((u) => u.email === email)) {
     return res.status(409).json({ error: 'This Gmail address is already registered.' });
@@ -1166,11 +1370,11 @@ app.post('/api/auth/verify-gmail-register', (req, res) => {
     name: pending.name,
     username: pending.username,
     email,
+    language: pending.language,
     bio: '',
     role: isFirstUser ? 'admin' : 'user',
     banned: false,
     rulesPassed: false,
-    authProvider: 'gmail',
     passwordHash: pending.passwordHash,
     avatarColor: pickAvatarColor(pending.username),
     avatarImage: '',
@@ -1185,7 +1389,7 @@ app.post('/api/auth/verify-gmail-register', (req, res) => {
 
   logActivity(
     isFirstUser ? 'admin_created' : 'user_registered',
-    `${user.name} (@${user.username}) verified Gmail and registered${isFirstUser ? ' as initial Site Admin' : ''}.`,
+    `${user.name} (@${user.username}) verified Gmail [${getLanguageLabel(user.language)}]${isFirstUser ? ' as initial Site Admin' : ''}.`,
     user.name
   );
 
@@ -1196,7 +1400,6 @@ app.post('/api/auth/verify-gmail-register', (req, res) => {
   });
 });
 
-// Standard Login (accepts Gmail OR Username + Password)
 app.post('/api/auth/login', (req, res) => {
   const identifier = String(req.body.identifier || req.body.username || '').trim().toLowerCase();
   const password = String(req.body.password || '');
@@ -1205,23 +1408,16 @@ app.post('/api/auth/login', (req, res) => {
   if (!user || !verifyPassword(password, user.passwordHash)) {
     return res.status(401).json({ error: 'Invalid Gmail/username or password.' });
   }
-  if (user.banned) {
-    return res.status(403).json({ error: 'Your account has been suspended by an administrator.' });
-  }
+  if (user.banned) return res.status(403).json({ error: 'Your account has been suspended by an administrator.' });
   if (db.settings.maintenanceMode && user.role !== 'admin') {
-    return res.status(503).json({
-      error: 'The site is currently in maintenance mode. Only administrators can log in right now.'
-    });
+    return res.status(503).json({ error: 'The site is currently in maintenance mode.' });
   }
 
   const token = crypto.randomBytes(32).toString('hex');
   db.sessions[token] = user.id;
   saveDb();
 
-  return res.json({
-    token,
-    user: sanitizeUser(user)
-  });
+  return res.json({ token, user: sanitizeUser(user) });
 });
 
 app.post('/api/auth/logout', (req, res) => {
@@ -1242,7 +1438,6 @@ app.get('/api/auth/me', requireAuth, (req, res) => {
   });
 });
 
-// Complete Onboarding Rules Quiz
 app.post('/api/auth/complete-rules', requireAuth, (req, res) => {
   const answers = Array.isArray(req.body.answers) ? req.body.answers : [];
   const quiz = db.settings.rulesQuiz || [];
@@ -1263,16 +1458,12 @@ app.post('/api/auth/complete-rules', requireAuth, (req, res) => {
 
   req.user.rulesPassed = true;
   saveDb();
-  logActivity('rules_passed', `${req.user.name} (@${req.user.username}) read the rules and passed the quiz.`, req.user.name);
-
-  return res.json({
-    ok: true,
-    user: sanitizeUser(req.user)
-  });
+  logActivity('rules_passed', `${req.user.name} (@${req.user.username}) passed the 5-question rules quiz.`, req.user.name);
+  return res.json({ ok: true, user: sanitizeUser(req.user) });
 });
 
 // =========================================================
-// Profile & Public User Pages
+// Profile & Public User Pages (Language-Scoped)
 // =========================================================
 app.patch('/api/profile', requireAuth, (req, res) => {
   const name = req.body.name !== undefined ? String(req.body.name).trim() : req.user.name;
@@ -1297,31 +1488,43 @@ app.patch('/api/profile', requireAuth, (req, res) => {
   let nextAvatarImage = req.user.avatarImage || '';
   if (req.body.avatarImage !== undefined) {
     const imgCheck = validateAvatarImage(req.body.avatarImage);
-    if (!imgCheck.ok) {
-      return res.status(400).json({ error: imgCheck.error });
-    }
+    if (!imgCheck.ok) return res.status(400).json({ error: imgCheck.error });
     nextAvatarImage = imgCheck.value;
+  }
+
+  let nextLanguage = req.user.language || 'en';
+  if (req.body.language !== undefined) {
+    const requestedLang = String(req.body.language || '').trim().toLowerCase();
+    if (!VALID_LANG_CODES.has(requestedLang)) {
+      return res.status(400).json({ error: 'Invalid language selection.' });
+    }
+    if (requestedLang !== nextLanguage) {
+      const currentComm = getUserCommunity(req.user.id);
+      if (currentComm) {
+        return res.status(400).json({
+          error: `Leave or delete your current community "${currentComm.name}" first before switching to another language section.`
+        });
+      }
+      nextLanguage = requestedLang;
+    }
   }
 
   req.user.name = name;
   req.user.username = username;
+  req.user.language = nextLanguage;
   req.user.bio = bio;
-  if (/^#[0-9a-fA-F]{6}$/.test(avatarColor)) {
-    req.user.avatarColor = avatarColor;
-  }
+  if (/^#[0-9a-fA-F]{6}$/.test(avatarColor)) req.user.avatarColor = avatarColor;
   req.user.avatarImage = nextAvatarImage;
 
-  // Keep hosted rooms metadata in sync
-  for (const room of db.rooms) {
-    if (room.hostId === req.user.id) {
-      room.hostName = req.user.name;
-      room.hostUsername = req.user.username;
-      room.hostAvatarColor = req.user.avatarColor;
-      room.hostAvatarImage = req.user.avatarImage;
+  for (const c of db.communities) {
+    if (c.leaderId === req.user.id) {
+      c.leaderName = req.user.name;
+      c.leaderUsername = req.user.username;
+      c.leaderAvatarColor = req.user.avatarColor;
+      c.leaderAvatarImage = req.user.avatarImage;
     }
   }
 
-  // Keep live sockets and room participant entries in sync
   for (const client of allClients) {
     if (client.user && client.user.id === req.user.id) {
       client.user = sanitizeUser(req.user);
@@ -1333,43 +1536,36 @@ app.patch('/api/profile', requireAuth, (req, res) => {
           p.username = req.user.username;
           p.avatarColor = req.user.avatarColor;
           p.avatarImage = req.user.avatarImage;
-          broadcastRoomState(client.currentRoomId);
+          broadcastVoiceRoomState(client.currentRoomId);
         }
       }
     }
   }
 
   saveDb();
-  broadcastLobbyRooms();
-
+  broadcastLanguageCommunities(req.user.language);
   return res.json({ user: sanitizeUser(req.user) });
 });
 
 app.get('/api/users/:username', requireAuth, requireRulesPassed, (req, res) => {
   const uname = String(req.params.username || '').trim().toLowerCase();
   const target = db.users.find((u) => u.username === uname && !u.banned);
-  if (!target) {
-    return res.status(404).json({ error: 'User profile not found.' });
+  if (!target || !canUserAccessLanguage(req.user, target.language)) {
+    return res.status(404).json({ error: 'Member profile not found in your language section.' });
   }
 
-  const openEvents = db.rooms
-    .filter((r) => r.hostId === target.id && r.status !== 'scheduled')
-    .map((r) => serializeRoomSummary(r, req.user.id));
-
-  const scheduledEvents = db.rooms
-    .filter((r) => r.hostId === target.id && r.status === 'scheduled')
-    .sort((a, b) => (a.scheduledFor || 0) - (b.scheduledFor || 0))
-    .map((r) => serializeRoomSummary(r, req.user.id));
+  const communities = db.communities
+    .filter((c) => c.language === target.language && (c.leaderId === target.id || c.memberIds.includes(target.id)))
+    .map((c) => serializeCommunitySummary(c, req.user));
 
   return res.json({
     profile: sanitizeUser(target, false),
-    openEvents,
-    scheduledEvents
+    communities
   });
 });
 
 // =========================================================
-// Main User Notifications API
+// Notifications API
 // =========================================================
 app.get('/api/notifications', requireAuth, (req, res) => {
   const notifications = getUserNotifications(req.user.id);
@@ -1397,175 +1593,771 @@ app.post('/api/notifications/:id/read', requireAuth, (req, res) => {
 });
 
 // =========================================================
-// Open Events & Scheduled Events Routes
+// Communities API (Strictly Language-Isolated!)
 // =========================================================
-app.get('/api/rooms', requireAuth, requireRulesPassed, (req, res) => {
-  return res.json(getRoomsListsForUser(req.user.id));
-});
+app.get('/api/communities', requireAuth, requireRulesPassed, (req, res) => {
+  const list = db.communities
+    .filter((c) => c.language === req.user.language)
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .map((c) => serializeCommunitySummary(c, req.user));
 
-app.post('/api/rooms', requireAuth, requireRulesPassed, (req, res) => {
-  if (!db.settings.allowUserRooms && req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Creating events is currently limited to administrators.' });
-  }
-
-  const myActiveRooms = db.rooms.filter((r) => r.hostId === req.user.id).length;
-  if (req.user.role !== 'admin' && myActiveRooms >= db.settings.maxRoomsPerUser) {
-    return res.status(400).json({
-      error: `You can have up to ${db.settings.maxRoomsPerUser} active or scheduled events at a time.`
-    });
-  }
-
-  const title = String(req.body.title || '').trim();
-  const description = String(req.body.description || '').trim().slice(0, 220);
-  const requestedTopic = String(req.body.topic || '').trim().slice(0, 24);
-  const topic = requestedTopic || db.settings.topics[0] || 'General';
-  const mode = req.body.mode === 'scheduled' ? 'scheduled' : 'open';
-  const openStageIfHostAway = Boolean(req.body.openStageIfHostAway);
-
-  if (title.length < 2 || title.length > 80) {
-    return res.status(400).json({ error: 'Event title must be between 2 and 80 characters.' });
-  }
-
-  let scheduledFor = null;
-  if (mode === 'scheduled') {
-    const parsedTime = Number(req.body.scheduledFor) || Date.parse(String(req.body.scheduledFor || ''));
-    if (!Number.isFinite(parsedTime) || parsedTime <= Date.now() + 15000) {
-      return res.status(400).json({ error: 'Please pick a future date and time for your scheduled event.' });
-    }
-    scheduledFor = parsedTime;
-  }
-
-  const now = Date.now();
-  const code = crypto.randomBytes(3).toString('hex').toUpperCase();
-  const room = {
-    id: crypto.randomUUID(),
-    code,
-    title,
-    description,
-    topic,
-    status: mode,
-    scheduledFor,
-    openStageIfHostAway,
-    reminders: mode === 'scheduled' ? [req.user.id] : [],
-    hostId: req.user.id,
-    hostName: req.user.name,
-    hostUsername: req.user.username,
-    hostAvatarColor: req.user.avatarColor,
-    hostAvatarImage: req.user.avatarImage || '',
-    createdAt: now,
-    openedAt: mode === 'open' ? now : null,
-    emptySince: mode === 'open' ? now : null
-  };
-
-  db.rooms.push(room);
-  saveDb();
-  if (mode === 'open') {
-    getOrCreateLiveRoom(room.id);
-  }
-  broadcastLobbyRooms();
-
-  logActivity(
-    mode === 'scheduled' ? 'event_scheduled' : 'room_created',
-    `${mode === 'scheduled' ? 'Scheduled' : 'Opened'} event "${room.title}" (#${room.code}).`,
-    req.user.name
-  );
-
-  return res.status(201).json({
-    room: serializeRoomSummary(room, req.user.id)
+  return res.json({
+    language: req.user.language,
+    languageLabel: getLanguageLabel(req.user.language),
+    communities: list
   });
 });
 
-app.post('/api/rooms/:id/remind', requireAuth, requireRulesPassed, (req, res) => {
-  const room = db.rooms.find((r) => r.id === req.params.id && r.status === 'scheduled');
-  if (!room) {
-    return res.status(404).json({ error: 'Scheduled event not found.' });
+app.post('/api/communities', requireAuth, requireRulesPassed, (req, res) => {
+  if (!db.settings.allowUserRooms && req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Creating communities is currently limited to administrators.' });
   }
-  if (!Array.isArray(room.reminders)) room.reminders = [];
-  const idx = room.reminders.indexOf(req.user.id);
+
+  // Strict 1-community-per-person rule: anyone already in a community cannot open a new one
+  const existingComm = getUserCommunity(req.user.id);
+  if (existingComm) {
+    return res.status(400).json({
+      error: `You already belong to "${existingComm.name}". Each person can only be in one community at a time.`
+    });
+  }
+
+  const name = String(req.body.name || '').trim();
+  const purpose = String(req.body.purpose || '').trim().slice(0, 140);
+  const description = String(req.body.description || '').trim().slice(0, 320);
+  const topic = String(req.body.topic || db.settings.topics[0] || 'General').trim().slice(0, 28);
+  const firstGoal = String(req.body.firstGoal || 'Hold a daily voice meeting to keep our streak alive!').trim().slice(0, 160);
+
+  if (name.length < 2 || name.length > 70) {
+    return res.status(400).json({ error: 'Community name must be between 2 and 70 characters.' });
+  }
+
+  const now = Date.now();
+  const comm = {
+    id: crypto.randomUUID(),
+    code: crypto.randomBytes(3).toString('hex').toUpperCase(),
+    name,
+    purpose,
+    description,
+    topic,
+    language: req.user.language,
+    leaderId: req.user.id,
+    leaderName: req.user.name,
+    leaderUsername: req.user.username,
+    leaderAvatarColor: req.user.avatarColor,
+    leaderAvatarImage: req.user.avatarImage || '',
+    memberIds: [req.user.id],
+    streakDays: 0,
+    lastMeetingDate: null,
+    goals: firstGoal ? [{ id: crypto.randomUUID(), text: firstGoal, completed: false, createdAt: now }] : [],
+    voiceStatus: 'idle',
+    voiceScheduledFor: null,
+    voiceOpenedAt: null,
+    voiceEmptySince: null,
+    openStageIfHostAway: true,
+    reminders: [],
+    createdAt: now
+  };
+
+  // Cancel any pending join requests the new leader had to other communities
+  db.joinRequests.forEach((jr) => {
+    if (jr.applicantId === req.user.id && jr.status === 'pending') {
+      jr.status = 'declined';
+    }
+  });
+
+  db.communities.push(comm);
+  saveDb();
+  broadcastLanguageCommunities(comm.language);
+
+  logActivity('community_created', `Created [${getLanguageLabel(comm.language)}] community "${comm.name}".`, req.user.name);
+
+  return res.status(201).json({
+    community: serializeCommunitySummary(comm, req.user),
+    user: sanitizeUser(req.user)
+  });
+});
+
+app.get('/api/communities/:id', requireAuth, requireRulesPassed, (req, res) => {
+  const comm = db.communities.find((c) => c.id === req.params.id || c.code === req.params.id);
+  if (!comm || !canUserAccessLanguage(req.user, comm.language)) {
+    return res.status(404).json({ error: 'Community not found in your language section.' });
+  }
+  return res.json(serializeCommunityDetail(comm, req.user));
+});
+
+app.delete('/api/communities/:id', requireAuth, requireRulesPassed, (req, res) => {
+  const comm = db.communities.find((c) => c.id === req.params.id);
+  if (!comm) return res.status(404).json({ error: 'Community not found.' });
+  if (!isCommunityModerator(comm, req.user)) {
+    return res.status(403).json({ error: 'Only the community leader or an admin can delete this community.' });
+  }
+  deleteCommunityById(comm.id, req.user.name);
+  logActivity('community_deleted', `Deleted community "${comm.name}".`, req.user.name);
+  return res.json({ ok: true, user: sanitizeUser(req.user) });
+});
+
+// Leave a community (for regular members so they can join or create another community)
+app.post('/api/communities/:id/leave', requireAuth, requireRulesPassed, (req, res) => {
+  const comm = db.communities.find((c) => c.id === req.params.id);
+  if (!comm) return res.status(404).json({ error: 'Community not found.' });
+  if (comm.leaderId === req.user.id) {
+    return res.status(400).json({ error: 'As the community leader, delete the community if you want to leave it.' });
+  }
+  comm.memberIds = comm.memberIds.filter((id) => id !== req.user.id);
+  saveDb();
+  broadcastLanguageCommunities(comm.language);
+  return res.json({ ok: true, user: sanitizeUser(req.user) });
+});
+
+// Community Join Requests + Pre-Join Leader Conversation
+app.post('/api/communities/:id/join-request', requireAuth, requireRulesPassed, (req, res) => {
+  const comm = db.communities.find((c) => c.id === req.params.id);
+  if (!comm || !canUserAccessLanguage(req.user, comm.language)) {
+    return res.status(404).json({ error: 'Community not found in your language section.' });
+  }
+  const currentMembership = getUserCommunity(req.user.id);
+  if (currentMembership) {
+    if (currentMembership.id === comm.id) {
+      return res.status(400).json({ error: 'You are already a member of this community.' });
+    }
+    return res.status(400).json({
+      error: `You are already a member of "${currentMembership.name}". Leave your current community first to join another.`
+    });
+  }
+  const existing = db.joinRequests.find(
+    (jr) => jr.communityId === comm.id && jr.applicantId === req.user.id && jr.status === 'pending'
+  );
+  if (existing) {
+    return res.json({ request: existing });
+  }
+
+  const intro = String(req.body.message || '').trim().slice(0, 500) || `Hi! I would love to join ${comm.name}.`;
+  const jr = {
+    id: crypto.randomUUID(),
+    communityId: comm.id,
+    language: comm.language,
+    applicantId: req.user.id,
+    applicantName: req.user.name,
+    applicantUsername: req.user.username,
+    applicantAvatarColor: req.user.avatarColor,
+    applicantAvatarImage: req.user.avatarImage || '',
+    status: 'pending',
+    createdAt: Date.now(),
+    messages: [
+      {
+        id: crypto.randomUUID(),
+        senderId: req.user.id,
+        senderName: req.user.name,
+        text: intro,
+        createdAt: Date.now()
+      }
+    ]
+  };
+
+  db.joinRequests.push(jr);
+  saveDb();
+
+  pushUserNotification(comm.leaderId, {
+    type: 'join_request',
+    title: `New Join Request for ${comm.name}`,
+    message: `${req.user.name} (@${req.user.username}) wants to join. Chat with them and decide!`,
+    communityId: comm.id
+  });
+
+  broadcastLanguageCommunities(comm.language);
+  return res.status(201).json({ request: jr });
+});
+
+// Send a message inside a Join Request conversation (Applicant <-> Leader)
+app.post('/api/join-requests/:requestId/messages', requireAuth, requireRulesPassed, (req, res) => {
+  const jr = db.joinRequests.find((r) => r.id === req.params.requestId && r.status === 'pending');
+  if (!jr) return res.status(404).json({ error: 'Join request not found or already closed.' });
+  const comm = db.communities.find((c) => c.id === jr.communityId);
+  if (!comm) return res.status(404).json({ error: 'Community not found.' });
+
+  const isApplicant = jr.applicantId === req.user.id;
+  const isLeaderOrAdmin = isCommunityModerator(comm, req.user);
+  if (!isApplicant && !isLeaderOrAdmin) {
+    return res.status(403).json({ error: 'Only the applicant and community leader can message here.' });
+  }
+
+  const text = String(req.body.text || '').trim().slice(0, 500);
+  if (!text) return res.status(400).json({ error: 'Message cannot be empty.' });
+
+  const msg = {
+    id: crypto.randomUUID(),
+    senderId: req.user.id,
+    senderName: req.user.name,
+    text,
+    createdAt: Date.now()
+  };
+  jr.messages.push(msg);
+  saveDb();
+
+  const otherUserId = isApplicant ? comm.leaderId : jr.applicantId;
+  for (const client of allClients) {
+    if (client.user && (client.user.id === otherUserId || client.user.id === req.user.id)) {
+      sendWs(client, {
+        type: 'join_request_updated',
+        communityId: comm.id,
+        requestId: jr.id,
+        message: msg
+      });
+    }
+  }
+
+  return res.status(201).json({ message: msg, request: jr });
+});
+
+// Leader Accepts or Cancels/Declines a Join Request
+app.post('/api/join-requests/:requestId/decision', requireAuth, requireRulesPassed, (req, res) => {
+  const jr = db.joinRequests.find((r) => r.id === req.params.requestId && r.status === 'pending');
+  if (!jr) return res.status(404).json({ error: 'Join request not found.' });
+  const comm = db.communities.find((c) => c.id === jr.communityId);
+  if (!comm) return res.status(404).json({ error: 'Community not found.' });
+
+  const decision = req.body.decision === 'accept' ? 'accept' : 'decline';
+  const isApplicantCancelling = decision === 'decline' && jr.applicantId === req.user.id;
+  if (!isCommunityModerator(comm, req.user) && !isApplicantCancelling) {
+    return res.status(403).json({ error: 'Only the community leader can accept or decline requests.' });
+  }
+
+  if (decision === 'accept') {
+    const alreadyIn = getUserCommunity(jr.applicantId);
+    if (alreadyIn && alreadyIn.id !== comm.id) {
+      jr.status = 'declined';
+      saveDb();
+      return res.status(400).json({
+        error: `This user already joined "${alreadyIn.name}". Each member can only belong to one community.`
+      });
+    }
+    jr.status = 'accepted';
+    if (!comm.memberIds.includes(jr.applicantId)) {
+      comm.memberIds.push(jr.applicantId);
+    }
+    // Cancel any other pending join requests from this applicant
+    db.joinRequests.forEach((other) => {
+      if (other.id !== jr.id && other.applicantId === jr.applicantId && other.status === 'pending') {
+        other.status = 'declined';
+      }
+    });
+    pushUserNotification(jr.applicantId, {
+      type: 'join_accepted',
+      title: `Welcome to ${comm.name}!`,
+      message: `${req.user.name} accepted your request to join "${comm.name}". You can now chat and join meetings!`,
+      communityId: comm.id
+    });
+    // Sync updated membership to applicant's live socket
+    const applicantUser = db.users.find((u) => u.id === jr.applicantId);
+    if (applicantUser) {
+      for (const client of allClients) {
+        if (client.user && client.user.id === applicantUser.id) {
+          client.user = sanitizeUser(applicantUser);
+          sendWs(client, { type: 'user_updated', user: client.user });
+        }
+      }
+    }
+  } else {
+    jr.status = 'declined';
+    if (!isApplicantCancelling) {
+      pushUserNotification(jr.applicantId, {
+        type: 'join_declined',
+        title: `Join Request Update — ${comm.name}`,
+        message: `Your request to join "${comm.name}" was cancelled by the leader.`
+      });
+    }
+  }
+
+  saveDb();
+  broadcastLanguageCommunities(comm.language);
+  for (const client of allClients) {
+    if (client.user && (client.user.id === jr.applicantId || client.user.id === comm.leaderId)) {
+      sendWs(client, {
+        type: 'join_request_resolved',
+        communityId: comm.id,
+        requestId: jr.id,
+        decision
+      });
+    }
+  }
+
+  return res.json({ ok: true, decision });
+});
+
+// Community Chat with Text, Pictures & Files (Members Only)
+app.post('/api/communities/:id/messages', requireAuth, requireRulesPassed, (req, res) => {
+  const comm = db.communities.find((c) => c.id === req.params.id);
+  if (!comm || !canUserAccessLanguage(req.user, comm.language)) {
+    return res.status(404).json({ error: 'Community not found.' });
+  }
+  const isMember = comm.memberIds.includes(req.user.id) || comm.leaderId === req.user.id || req.user.role === 'admin';
+  if (!isMember) {
+    return res.status(403).json({ error: 'Join this community first to send messages or files.' });
+  }
+
+  const text = String(req.body.text || '').trim().slice(0, 1000);
+  const attCheck = validateAttachment(req.body.attachment);
+  if (!attCheck.ok) return res.status(400).json({ error: attCheck.error });
+  if (!text && !attCheck.value) {
+    return res.status(400).json({ error: 'Write a message or attach a picture/file.' });
+  }
+
+  const entry = {
+    id: crypto.randomUUID(),
+    communityId: comm.id,
+    userId: req.user.id,
+    name: req.user.name,
+    username: req.user.username,
+    avatarColor: req.user.avatarColor,
+    avatarImage: req.user.avatarImage || '',
+    text,
+    attachment: attCheck.value,
+    createdAt: Date.now()
+  };
+
+  const list = getCommunityMessages(comm.id);
+  list.push(entry);
+  if (list.length > 120) list.shift();
+  saveDb();
+
+  broadcastCommunityEvent(comm.id, {
+    type: 'community_chat_message',
+    communityId: comm.id,
+    message: entry
+  });
+
+  return res.status(201).json({ message: entry });
+});
+
+// Community Goals (Leader can add/toggle/delete goals)
+app.post('/api/communities/:id/goals', requireAuth, requireRulesPassed, (req, res) => {
+  const comm = db.communities.find((c) => c.id === req.params.id);
+  if (!comm || !isCommunityModerator(comm, req.user)) {
+    return res.status(403).json({ error: 'Only the community leader can manage goals.' });
+  }
+  const text = String(req.body.text || '').trim().slice(0, 160);
+  if (text.length < 2) return res.status(400).json({ error: 'Goal text is too short.' });
+
+  const goal = { id: crypto.randomUUID(), text, completed: false, createdAt: Date.now() };
+  comm.goals.push(goal);
+  saveDb();
+  broadcastLanguageCommunities(comm.language);
+  return res.status(201).json({ goal, goals: comm.goals });
+});
+
+app.patch('/api/communities/:id/goals/:goalId', requireAuth, requireRulesPassed, (req, res) => {
+  const comm = db.communities.find((c) => c.id === req.params.id);
+  if (!comm || !isCommunityModerator(comm, req.user)) {
+    return res.status(403).json({ error: 'Only the community leader can update goals.' });
+  }
+  const goal = comm.goals.find((g) => g.id === req.params.goalId);
+  if (!goal) return res.status(404).json({ error: 'Goal not found.' });
+  goal.completed = Boolean(req.body.completed);
+  saveDb();
+  return res.json({ goal, goals: comm.goals });
+});
+
+app.delete('/api/communities/:id/goals/:goalId', requireAuth, requireRulesPassed, (req, res) => {
+  const comm = db.communities.find((c) => c.id === req.params.id);
+  if (!comm || !isCommunityModerator(comm, req.user)) {
+    return res.status(403).json({ error: 'Only the community leader can remove goals.' });
+  }
+  comm.goals = comm.goals.filter((g) => g.id !== req.params.goalId);
+  saveDb();
+  return res.json({ goals: comm.goals });
+});
+
+// Start or Schedule a Community Voice/Video Meeting
+app.post('/api/communities/:id/meeting', requireAuth, requireRulesPassed, (req, res) => {
+  const comm = db.communities.find((c) => c.id === req.params.id);
+  if (!comm || !canUserAccessLanguage(req.user, comm.language)) {
+    return res.status(404).json({ error: 'Community not found.' });
+  }
+  const isMember = comm.memberIds.includes(req.user.id) || comm.leaderId === req.user.id || req.user.role === 'admin';
+  if (!isMember) {
+    return res.status(403).json({ error: 'Join this community first to start or join meetings.' });
+  }
+
+  const mode = req.body.mode === 'scheduled' ? 'scheduled' : 'open';
+  const openStageIfHostAway = req.body.openStageIfHostAway !== undefined ? Boolean(req.body.openStageIfHostAway) : true;
+
+  if (mode === 'scheduled') {
+    if (!isCommunityModerator(comm, req.user)) {
+      return res.status(403).json({ error: 'Only the community leader can schedule meetings.' });
+    }
+    const parsedTime = Number(req.body.scheduledFor) || Date.parse(String(req.body.scheduledFor || ''));
+    if (!Number.isFinite(parsedTime) || parsedTime <= Date.now() + 15000) {
+      return res.status(400).json({ error: 'Please pick a future date and time.' });
+    }
+    comm.voiceStatus = 'scheduled';
+    comm.voiceScheduledFor = parsedTime;
+    comm.openStageIfHostAway = openStageIfHostAway;
+    comm.reminders = [req.user.id];
+    saveDb();
+    broadcastLanguageCommunities(comm.language);
+    return res.json({ community: serializeCommunitySummary(comm, req.user) });
+  }
+
+  // Open meeting now!
+  if (comm.voiceStatus !== 'open') {
+    comm.voiceStatus = 'open';
+    comm.voiceOpenedAt = Date.now();
+    comm.voiceEmptySince = Date.now();
+    comm.voiceScheduledFor = null;
+    comm.openStageIfHostAway = openStageIfHostAway;
+    getOrCreateLiveRoom(comm.id);
+    saveDb();
+    broadcastLanguageCommunities(comm.language);
+  }
+  return res.json({ community: serializeCommunitySummary(comm, req.user) });
+});
+
+app.post('/api/communities/:id/meeting/end', requireAuth, requireRulesPassed, (req, res) => {
+  const comm = db.communities.find((c) => c.id === req.params.id);
+  if (!comm || !isCommunityModerator(comm, req.user)) {
+    return res.status(403).json({ error: 'Only the community leader or admin can end the meeting.' });
+  }
+  closeCommunityVoiceRoom(comm, req.user.name);
+  return res.json({ ok: true });
+});
+
+app.post('/api/communities/:id/remind', requireAuth, requireRulesPassed, (req, res) => {
+  const comm = db.communities.find((c) => c.id === req.params.id && c.voiceStatus === 'scheduled');
+  if (!comm || !canUserAccessLanguage(req.user, comm.language)) {
+    return res.status(404).json({ error: 'Scheduled meeting not found.' });
+  }
+  if (!Array.isArray(comm.reminders)) comm.reminders = [];
+  const idx = comm.reminders.indexOf(req.user.id);
   let reminded;
   if (idx === -1) {
-    room.reminders.push(req.user.id);
+    comm.reminders.push(req.user.id);
     reminded = true;
   } else {
-    room.reminders.splice(idx, 1);
+    comm.reminders.splice(idx, 1);
     reminded = false;
   }
   saveDb();
-  broadcastLobbyRooms();
-  return res.json({ ok: true, reminded, reminderCount: room.reminders.length });
+  broadcastLanguageCommunities(comm.language);
+  return res.json({ ok: true, reminded });
 });
 
-app.delete('/api/rooms/:id', requireAuth, (req, res) => {
-  const room = db.rooms.find((r) => r.id === req.params.id);
-  if (!room) {
-    return res.status(404).json({ error: 'Event not found.' });
+// =========================================================
+// Community Posts Feed (Leaders Publish; Language-Isolated!)
+// =========================================================
+app.get('/api/posts', requireAuth, requireRulesPassed, (req, res) => {
+  const posts = db.posts
+    .filter((p) => p.language === req.user.language)
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .map((p) => {
+      const author = db.users.find((u) => u.id === p.authorId);
+      return {
+        ...p,
+        authorName: author ? author.name : p.authorName,
+        authorUsername: author ? author.username : p.authorUsername,
+        authorAvatarColor: author ? author.avatarColor : p.authorAvatarColor,
+        authorAvatarImage: author ? (author.avatarImage || '') : (p.authorAvatarImage || ''),
+        likeCount: (p.likes || []).length,
+        isLiked: (p.likes || []).includes(req.user.id)
+      };
+    });
+
+  return res.json({ posts });
+});
+
+app.post('/api/posts', requireAuth, requireRulesPassed, (req, res) => {
+  const communityId = String(req.body.communityId || '');
+  const comm = db.communities.find((c) => c.id === communityId);
+  if (!comm || comm.language !== req.user.language) {
+    return res.status(404).json({ error: 'Community not found in your language section.' });
   }
-  if (!isRoomModerator(room, req.user)) {
-    return res.status(403).json({ error: 'Only the host or an admin can end this event.' });
+  if (comm.leaderId !== req.user.id && req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Only community leaders can publish community posts.' });
   }
 
-  forceCloseRoom(room.id, req.user.name);
-  logActivity('room_ended', `Ended event "${room.title}" (#${room.code}).`, req.user.name);
+  const title = String(req.body.title || '').trim().slice(0, 100);
+  const body = String(req.body.body || '').trim().slice(0, 1200);
+  const projectStatus = ['Update', 'Milestone', 'Looking for Collaborators'].includes(req.body.projectStatus)
+    ? req.body.projectStatus
+    : 'Update';
 
+  if (title.length < 2 || body.length < 4) {
+    return res.status(400).json({ error: 'Please include both a title and post content.' });
+  }
+
+  let image = '';
+  if (req.body.image) {
+    const imgCheck = validateAvatarImage(req.body.image);
+    if (!imgCheck.ok) return res.status(400).json({ error: imgCheck.error });
+    image = imgCheck.value;
+  }
+
+  const post = {
+    id: crypto.randomUUID(),
+    language: comm.language,
+    communityId: comm.id,
+    communityName: comm.name,
+    authorId: req.user.id,
+    authorName: req.user.name,
+    authorUsername: req.user.username,
+    authorAvatarColor: req.user.avatarColor,
+    authorAvatarImage: req.user.avatarImage || '',
+    title,
+    body,
+    image,
+    projectStatus,
+    likes: [],
+    createdAt: Date.now()
+  };
+
+  db.posts.unshift(post);
+  saveDb();
+
+  for (const client of allClients) {
+    if (client.user && client.user.language === comm.language) {
+      sendWs(client, { type: 'posts_updated' });
+    }
+  }
+
+  logActivity('post_published', `Published post "${post.title}" for "${comm.name}".`, req.user.name);
+  return res.status(201).json({ post });
+});
+
+app.post('/api/posts/:id/like', requireAuth, requireRulesPassed, (req, res) => {
+  const post = db.posts.find((p) => p.id === req.params.id && canUserAccessLanguage(req.user, p.language));
+  if (!post) return res.status(404).json({ error: 'Post not found.' });
+  if (!Array.isArray(post.likes)) post.likes = [];
+  const idx = post.likes.indexOf(req.user.id);
+  if (idx === -1) post.likes.push(req.user.id);
+  else post.likes.splice(idx, 1);
+  saveDb();
+  return res.json({ likeCount: post.likes.length, isLiked: idx === -1 });
+});
+
+app.delete('/api/posts/:id', requireAuth, requireRulesPassed, (req, res) => {
+  const idx = db.posts.findIndex((p) => p.id === req.params.id);
+  if (idx === -1) return res.status(404).json({ error: 'Post not found.' });
+  const post = db.posts[idx];
+  if (post.authorId !== req.user.id && req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Only the post author or an admin can delete this post.' });
+  }
+  db.posts.splice(idx, 1);
+  saveDb();
   return res.json({ ok: true });
+});
+
+// =========================================================
+// Leader-to-Leader Collaboration Chat (STRICTLY Leaders Only!)
+// =========================================================
+function requireLeader(req, res, next) {
+  if (!isAnyCommunityLeader(req.user.id)) {
+    return res.status(403).json({
+      error: 'Community Collaboration is exclusively for Community Leaders. Create a community first to collaborate with other leaders!'
+    });
+  }
+  next();
+}
+
+app.get('/api/collaborations', requireAuth, requireRulesPassed, requireLeader, (req, res) => {
+  const myThreads = db.leaderChats
+    .filter((t) => t.language === req.user.language && t.participantLeaderIds.includes(req.user.id))
+    .sort((a, b) => (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt))
+    .map((t) => {
+      const otherLeaderId = t.participantLeaderIds.find((id) => id !== req.user.id);
+      const otherLeader = db.users.find((u) => u.id === otherLeaderId);
+      const otherComms = getLedCommunities(otherLeaderId).map((c) => c.name);
+      return {
+        ...t,
+        otherLeader: otherLeader
+          ? {
+              id: otherLeader.id,
+              name: otherLeader.name,
+              username: otherLeader.username,
+              avatarColor: otherLeader.avatarColor,
+              avatarImage: otherLeader.avatarImage || '',
+              communityNames: otherComms
+            }
+          : { id: otherLeaderId, name: 'Former Leader', username: '', avatarColor: '#64748b', avatarImage: '', communityNames: [] }
+      };
+    });
+
+  // Also list other community leaders in the SAME language section so leaders can start new collabs anytime
+  const otherLeadersMap = new Map();
+  for (const comm of db.communities) {
+    if (comm.language !== req.user.language || comm.leaderId === req.user.id) continue;
+    const u = db.users.find((usr) => usr.id === comm.leaderId && !usr.banned);
+    if (!u) continue;
+    if (!otherLeadersMap.has(u.id)) {
+      otherLeadersMap.set(u.id, {
+        id: u.id,
+        name: u.name,
+        username: u.username,
+        avatarColor: u.avatarColor,
+        avatarImage: u.avatarImage || '',
+        communities: []
+      });
+    }
+    otherLeadersMap.get(u.id).communities.push({ id: comm.id, name: comm.name, topic: comm.topic });
+  }
+
+  return res.json({
+    threads: myThreads,
+    availableLeaders: Array.from(otherLeadersMap.values())
+  });
+});
+
+app.post('/api/collaborations/start', requireAuth, requireRulesPassed, requireLeader, (req, res) => {
+  const targetLeaderId = String(req.body.targetLeaderId || '');
+  const topicTitle = String(req.body.topicTitle || '').trim().slice(0, 120);
+  const initialMessage = String(req.body.message || '').trim().slice(0, 600);
+
+  if (!targetLeaderId || targetLeaderId === req.user.id) {
+    return res.status(400).json({ error: 'Please select another community leader to collaborate with.' });
+  }
+
+  const targetUser = db.users.find((u) => u.id === targetLeaderId && !u.banned);
+  if (!targetUser || targetUser.language !== req.user.language || !isAnyCommunityLeader(targetUser.id)) {
+    return res.status(404).json({ error: 'That community leader is not available in your language section.' });
+  }
+
+  // Reuse existing thread between these two leaders if one exists
+  let thread = db.leaderChats.find(
+    (t) =>
+      t.language === req.user.language &&
+      t.participantLeaderIds.includes(req.user.id) &&
+      t.participantLeaderIds.includes(targetLeaderId)
+  );
+
+  const myFirstComm = getLedCommunities(req.user.id)[0];
+
+  if (!thread) {
+    thread = {
+      id: crypto.randomUUID(),
+      language: req.user.language,
+      participantLeaderIds: [req.user.id, targetLeaderId],
+      topicTitle: topicTitle || 'Community Collaboration',
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      messages: []
+    };
+    db.leaderChats.push(thread);
+  } else if (topicTitle) {
+    thread.topicTitle = topicTitle;
+  }
+
+  if (initialMessage) {
+    const msg = {
+      id: crypto.randomUUID(),
+      senderId: req.user.id,
+      senderName: req.user.name,
+      senderCommunityName: myFirstComm ? myFirstComm.name : 'Leader',
+      text: initialMessage,
+      createdAt: Date.now()
+    };
+    thread.messages.push(msg);
+    thread.updatedAt = Date.now();
+
+    pushUserNotification(targetLeaderId, {
+      type: 'leader_collab',
+      title: `🤝 Leader Collaboration from ${req.user.name}`,
+      message: initialMessage.slice(0, 140),
+      collabId: thread.id
+    });
+  }
+
+  saveDb();
+  for (const client of allClients) {
+    if (client.user && thread.participantLeaderIds.includes(client.user.id)) {
+      sendWs(client, { type: 'collab_updated', threadId: thread.id });
+    }
+  }
+
+  return res.status(201).json({ thread });
+});
+
+app.post('/api/collaborations/:threadId/messages', requireAuth, requireRulesPassed, requireLeader, (req, res) => {
+  const thread = db.leaderChats.find(
+    (t) => t.id === req.params.threadId && t.participantLeaderIds.includes(req.user.id)
+  );
+  if (!thread) return res.status(404).json({ error: 'Collaboration chat not found.' });
+
+  const text = String(req.body.text || '').trim().slice(0, 800);
+  if (!text) return res.status(400).json({ error: 'Message cannot be empty.' });
+
+  const myFirstComm = getLedCommunities(req.user.id)[0];
+  const msg = {
+    id: crypto.randomUUID(),
+    senderId: req.user.id,
+    senderName: req.user.name,
+    senderCommunityName: myFirstComm ? myFirstComm.name : 'Leader',
+    text,
+    createdAt: Date.now()
+  };
+
+  thread.messages.push(msg);
+  if (thread.messages.length > 150) thread.messages.shift();
+  thread.updatedAt = Date.now();
+  saveDb();
+
+  const otherId = thread.participantLeaderIds.find((id) => id !== req.user.id);
+  for (const client of allClients) {
+    if (client.user && thread.participantLeaderIds.includes(client.user.id)) {
+      sendWs(client, { type: 'collab_message', threadId: thread.id, message: msg });
+    }
+  }
+  if (otherId) {
+    pushUserNotification(otherId, {
+      type: 'leader_collab',
+      title: `🤝 Message from Leader ${req.user.name}`,
+      message: text.slice(0, 120),
+      collabId: thread.id
+    });
+  }
+
+  return res.status(201).json({ message: msg });
 });
 
 // =========================================================
 // Admin Panel Routes (requireAdmin)
 // =========================================================
 app.get('/api/admin/overview', requireAdmin, (req, res) => {
-  const rooms = db.rooms
+  const communities = db.communities
     .slice()
     .sort((a, b) => b.createdAt - a.createdAt)
-    .map((r) => serializeRoomSummary(r, req.user.id));
+    .map((c) => serializeCommunitySummary(c, req.user));
 
   const users = db.users
     .slice()
     .sort((a, b) => b.createdAt - a.createdAt)
     .map((u) => sanitizeUser(u, true));
 
-  let totalParticipants = 0;
-  let totalRequests = 0;
-  for (const r of rooms) {
-    totalParticipants += r.participantCount;
-    totalRequests += r.requestCount;
-  }
-
   res.json({
     stats: {
       totalUsers: users.length,
       adminCount: users.filter((u) => u.role === 'admin').length,
       bannedCount: users.filter((u) => u.banned).length,
-      activeRooms: rooms.filter((r) => r.status === 'open').length,
-      scheduledRooms: rooms.filter((r) => r.status === 'scheduled').length,
-      onlineConnections: allClients.size,
-      inRoomsCount: totalParticipants,
-      pendingRequests: totalRequests
+      totalCommunities: communities.length,
+      liveMeetings: communities.filter((c) => c.voiceStatus === 'open').length,
+      scheduledMeetings: communities.filter((c) => c.voiceStatus === 'scheduled').length,
+      onlineConnections: allClients.size
     },
     settings: getPublicSettings(),
     users,
-    rooms,
+    communities,
     activityLog: db.activityLog.slice(0, 40)
   });
 });
 
 app.put('/api/admin/settings', requireAdmin, (req, res) => {
   const prevMaintenance = db.settings.maintenanceMode;
-  db.settings = normalizeSettings({
-    ...db.settings,
-    ...req.body
-  });
+  db.settings = normalizeSettings({ ...db.settings, ...req.body });
   saveDb();
   broadcastSiteConfig();
 
   if (!prevMaintenance && db.settings.maintenanceMode) {
     for (const client of Array.from(allClients)) {
       if (client.user && client.user.role !== 'admin') {
-        sendWs(client, {
-          type: 'force_logout',
-          message: 'The site entered maintenance mode. Please check back soon!'
-        });
-        removeUserFromCurrentRoom(client);
+        sendWs(client, { type: 'force_logout', message: 'The site entered maintenance mode. Please check back soon!' });
+        removeUserFromCurrentVoiceRoom(client);
         client.close(4003, 'Maintenance mode');
       }
     }
@@ -1577,43 +2369,9 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
 
 app.post('/api/admin/broadcast', requireAdmin, (req, res) => {
   const message = String(req.body.message || '').trim().slice(0, 240);
-  const roomId = req.body.roomId ? String(req.body.roomId) : null;
+  if (!message) return res.status(400).json({ error: 'Broadcast message cannot be empty.' });
 
-  if (!message) {
-    return res.status(400).json({ error: 'Broadcast message cannot be empty.' });
-  }
-
-  if (roomId) {
-    const room = db.rooms.find((r) => r.id === roomId);
-    if (!room) {
-      return res.status(404).json({ error: 'Target event not found.' });
-    }
-    const live = getOrCreateLiveRoom(room.id);
-    const entry = {
-      id: crypto.randomUUID(),
-      userId: req.user.id,
-      name: `${req.user.name} (Admin)`,
-      username: req.user.username,
-      avatarColor: req.user.avatarColor,
-      avatarImage: req.user.avatarImage || '',
-      text: `📢 ${message}`,
-      createdAt: Date.now()
-    };
-    live.chat.push(entry);
-    if (live.chat.length > 100) live.chat.shift();
-
-    broadcastToRoom(room.id, { type: 'chat_message', message: entry });
-    broadcastToRoom(room.id, { type: 'admin_broadcast', message, fromName: req.user.name });
-    logActivity('room_broadcast', `Sent announcement to "${room.title}": ${message}`, req.user.name);
-    return res.json({ ok: true });
-  }
-
-  // Send live toast + persistent notification to all active users
-  broadcastAllClients({
-    type: 'admin_broadcast',
-    message,
-    fromName: req.user.name
-  });
+  broadcastAllClients({ type: 'admin_broadcast', message, fromName: req.user.name });
   for (const u of db.users) {
     if (!u.banned) {
       pushUserNotification(u.id, {
@@ -1623,46 +2381,35 @@ app.post('/api/admin/broadcast', requireAdmin, (req, res) => {
       });
     }
   }
-  logActivity('global_broadcast', `Broadcasted to all users: ${message}`, req.user.name);
-  return res.json({ ok: true });
+  logActivity('global_broadcast', `Broadcasted to all members: ${message}`, req.user.name);
+  res.json({ ok: true });
 });
 
 app.post('/api/admin/users', requireAdmin, (req, res) => {
   const name = String(req.body.name || '').trim();
   const username = String(req.body.username || '').trim().toLowerCase();
   const email = String(req.body.email || `${username}@gmail.com`).trim().toLowerCase();
+  const language = VALID_LANG_CODES.has(req.body.language) ? req.body.language : 'en';
   const password = String(req.body.password || '');
   const role = req.body.role === 'admin' ? 'admin' : 'user';
 
-  if (name.length < 2 || name.length > 40) {
-    return res.status(400).json({ error: 'Display name must be 2–40 characters.' });
-  }
-  if (!validateUsernameFormat(username)) {
-    return res.status(400).json({ error: 'Username must be 3–24 characters (letters, numbers, underscores).' });
-  }
-  if (!validateGmailFormat(email)) {
-    return res.status(400).json({ error: 'Email must be a valid @gmail.com address.' });
-  }
-  if (password.length < 4) {
-    return res.status(400).json({ error: 'Password must be at least 4 characters.' });
-  }
-  if (isUsernameTaken(username)) {
-    return res.status(409).json({ error: 'Username already exists.' });
-  }
-  if (db.users.some((u) => u.email === email)) {
-    return res.status(409).json({ error: 'That Gmail address is already registered.' });
-  }
+  if (name.length < 2 || name.length > 40) return res.status(400).json({ error: 'Display name must be 2–40 chars.' });
+  if (!validateUsernameFormat(username)) return res.status(400).json({ error: 'Invalid username format.' });
+  if (!validateGmailFormat(email)) return res.status(400).json({ error: 'Email must be a valid @gmail.com address.' });
+  if (password.length < 4) return res.status(400).json({ error: 'Password must be at least 4 characters.' });
+  if (isUsernameTaken(username)) return res.status(409).json({ error: 'Username already exists.' });
+  if (db.users.some((u) => u.email === email)) return res.status(409).json({ error: 'Gmail already registered.' });
 
   const user = {
     id: crypto.randomUUID(),
     name,
     username,
     email,
+    language,
     bio: '',
     role,
     banned: false,
     rulesPassed: true,
-    authProvider: 'gmail',
     passwordHash: hashPassword(password),
     avatarColor: pickAvatarColor(username),
     avatarImage: '',
@@ -1671,33 +2418,23 @@ app.post('/api/admin/users', requireAdmin, (req, res) => {
 
   db.users.push(user);
   saveDb();
-  logActivity('admin_user_created', `Created ${role} account @${username}.`, req.user.name);
-  return res.status(201).json({ user: sanitizeUser(user) });
+  logActivity('admin_user_created', `Created ${role} account @${username} [${getLanguageLabel(language)}].`, req.user.name);
+  res.status(201).json({ user: sanitizeUser(user) });
 });
 
 app.patch('/api/admin/users/:id', requireAdmin, (req, res) => {
   const target = db.users.find((u) => u.id === req.params.id);
-  if (!target) {
-    return res.status(404).json({ error: 'User not found.' });
-  }
+  if (!target) return res.status(404).json({ error: 'User not found.' });
 
   const isSelf = target.id === req.user.id;
   const changes = [];
 
   if (typeof req.body.role === 'string' && (req.body.role === 'admin' || req.body.role === 'user')) {
-    if (isSelf && req.body.role !== 'admin') {
-      return res.status(400).json({ error: 'You cannot remove your own admin role.' });
-    }
-    if (target.role !== req.body.role) {
-      target.role = req.body.role;
-      changes.push(`role → ${target.role}`);
-    }
+    if (isSelf && req.body.role !== 'admin') return res.status(400).json({ error: 'Cannot remove your own admin role.' });
+    if (target.role !== req.body.role) { target.role = req.body.role; changes.push(`role → ${target.role}`); }
   }
-
   if (typeof req.body.banned === 'boolean') {
-    if (isSelf && req.body.banned) {
-      return res.status(400).json({ error: 'You cannot ban your own account.' });
-    }
+    if (isSelf && req.body.banned) return res.status(400).json({ error: 'Cannot ban your own account.' });
     if (target.banned !== req.body.banned) {
       target.banned = req.body.banned;
       changes.push(target.banned ? 'banned' : 'unbanned');
@@ -1707,64 +2444,39 @@ app.patch('/api/admin/users/:id', requireAdmin, (req, res) => {
       }
     }
   }
-
   if (typeof req.body.newPassword === 'string' && req.body.newPassword.length > 0) {
-    if (req.body.newPassword.length < 4) {
-      return res.status(400).json({ error: 'New password must be at least 4 characters.' });
-    }
+    if (req.body.newPassword.length < 4) return res.status(400).json({ error: 'Password must be at least 4 chars.' });
     target.passwordHash = hashPassword(req.body.newPassword);
     changes.push('password reset');
   }
 
   saveDb();
-
   for (const client of allClients) {
     if (client.user && client.user.id === target.id) {
       client.user = sanitizeUser(target);
       sendWs(client, { type: 'user_updated', user: client.user });
     }
   }
-
-  if (changes.length > 0) {
-    logActivity('user_updated', `Updated @${target.username}: ${changes.join(', ')}.`, req.user.name);
-  }
-
+  if (changes.length > 0) logActivity('user_updated', `Updated @${target.username}: ${changes.join(', ')}.`, req.user.name);
   res.json({ user: sanitizeUser(target) });
 });
 
 app.delete('/api/admin/users/:id', requireAdmin, (req, res) => {
   const idx = db.users.findIndex((u) => u.id === req.params.id);
-  if (idx === -1) {
-    return res.status(404).json({ error: 'User not found.' });
-  }
+  if (idx === -1) return res.status(404).json({ error: 'User not found.' });
   const target = db.users[idx];
-  if (target.id === req.user.id) {
-    return res.status(400).json({ error: 'You cannot delete your own account.' });
-  }
+  if (target.id === req.user.id) return res.status(400).json({ error: 'Cannot delete your own account.' });
 
   revokeAllUserSessions(target.id);
   disconnectUserSockets(target.id, 'Your account was removed by an administrator.');
-
-  const hostedRoomIds = db.rooms.filter((r) => r.hostId === target.id).map((r) => r.id);
-  hostedRoomIds.forEach((rid) => forceCloseRoom(rid, req.user.name));
-
+  db.communities.filter((c) => c.leaderId === target.id).forEach((c) => deleteCommunityById(c.id, req.user.name));
   delete db.notifications[target.id];
   db.users.splice(idx, 1);
   saveDb();
-  logActivity('user_deleted', `Deleted user @${target.username} (${target.name}).`, req.user.name);
-
+  logActivity('user_deleted', `Deleted user @${target.username}.`, req.user.name);
   res.json({ ok: true });
 });
 
-app.post('/api/admin/rooms/end-all', requireAdmin, (req, res) => {
-  const count = db.rooms.length;
-  const ids = db.rooms.map((r) => r.id);
-  ids.forEach((rid) => forceCloseRoom(rid, req.user.name));
-  logActivity('all_rooms_ended', `Ended all ${count} events.`, req.user.name);
-  res.json({ ok: true, endedCount: count });
-});
-
-// Admin Backup & Restore (Google Drive + Local JSON Export/Import)
 app.post('/api/admin/backup/gdrive', requireAdmin, async (req, res) => {
   try {
     const result = await backupToGoogleDrive();
@@ -1779,12 +2491,9 @@ app.post('/api/admin/backup/gdrive', requireAdmin, async (req, res) => {
 app.post('/api/admin/restore/gdrive', requireAdmin, async (req, res) => {
   try {
     const result = await restoreFromGoogleDrive();
-    if (!result.restored) {
-      return res.status(404).json({ error: result.reason });
-    }
-    logActivity('gdrive_restore', `Restored site data from Google Drive.`, req.user.name);
+    if (!result.restored) return res.status(404).json({ error: result.reason });
+    logActivity('gdrive_restore', 'Restored site data from Google Drive.', req.user.name);
     broadcastSiteConfig();
-    broadcastLobbyRooms();
     res.json(result);
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -1804,18 +2513,12 @@ app.post('/api/admin/backup/import', requireAdmin, (req, res) => {
   const currentAdmin = db.users.find((u) => u.id === req.user.id);
   const currentToken = req.token;
   db = normalizeDbObject(req.body);
-  // Keep current admin logged in after import
-  if (currentAdmin && !db.users.some((u) => u.id === currentAdmin.id)) {
-    db.users.push(currentAdmin);
-  }
-  if (currentToken && currentAdmin) {
-    db.sessions[currentToken] = currentAdmin.id;
-  }
+  if (currentAdmin && !db.users.some((u) => u.id === currentAdmin.id)) db.users.push(currentAdmin);
+  if (currentToken && currentAdmin) db.sessions[currentToken] = currentAdmin.id;
   saveDb();
   broadcastSiteConfig();
-  broadcastLobbyRooms();
-  logActivity('backup_imported', 'Imported backup JSON into site database.', req.user.name);
-  res.json({ ok: true, usersCount: db.users.length, roomsCount: db.rooms.length });
+  logActivity('backup_imported', 'Imported backup JSON into database.', req.user.name);
+  res.json({ ok: true, usersCount: db.users.length, communitiesCount: db.communities.length });
 });
 
 // Fallback to index.html for SPA
@@ -1824,7 +2527,7 @@ app.get('*', (req, res) => {
 });
 
 // =========================================================
-// HTTP + WebSocket Server
+// HTTP + WebSocket Server (Community Voice Rooms + Signaling)
 // =========================================================
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
@@ -1853,56 +2556,55 @@ wss.on('connection', (ws, req) => {
 
   ws.on('message', (raw) => {
     let msg;
-    try {
-      msg = JSON.parse(String(raw));
-    } catch {
-      return;
-    }
+    try { msg = JSON.parse(String(raw)); } catch { return; }
 
     switch (msg.type) {
       case 'join_room': {
         const latestUser = db.users.find((u) => u.id === ws.user.id);
         if (!latestUser || !latestUser.rulesPassed) {
-          sendWs(ws, { type: 'error', message: 'Please complete the community rules quiz first.' });
+          sendWs(ws, { type: 'error', message: 'Please complete the website rules quiz first.' });
           return;
         }
         ws.user = sanitizeUser(latestUser);
 
-        const room = db.rooms.find((r) => r.id === msg.roomId || r.code === msg.roomId);
-        if (!room) {
-          sendWs(ws, { type: 'error', message: 'This event no longer exists.' });
+        const comm = db.communities.find((c) => c.id === msg.roomId || c.code === msg.roomId);
+        if (!comm || !canUserAccessLanguage(latestUser, comm.language)) {
+          sendWs(ws, { type: 'error', message: 'This community is not available in your language section.' });
           return;
         }
-        if (room.status === 'scheduled') {
-          sendWs(ws, { type: 'error', message: 'This scheduled event has not started yet.' });
+        const isMember = comm.memberIds.includes(latestUser.id) || comm.leaderId === latestUser.id || latestUser.role === 'admin';
+        if (!isMember) {
+          sendWs(ws, { type: 'error', message: 'Request to join this community and wait for leader approval first.' });
           return;
         }
 
-        if (ws.currentRoomId && ws.currentRoomId !== room.id) {
-          removeUserFromCurrentRoom(ws);
+        if (comm.voiceStatus !== 'open') {
+          comm.voiceStatus = 'open';
+          comm.voiceOpenedAt = Date.now();
+          comm.voiceEmptySince = null;
+          comm.voiceScheduledFor = null;
         }
 
-        const live = getOrCreateLiveRoom(room.id);
+        if (ws.currentRoomId && ws.currentRoomId !== comm.id) {
+          removeUserFromCurrentVoiceRoom(ws);
+        }
+
+        const live = getOrCreateLiveRoom(comm.id);
         const existing = live.participants.get(ws.user.id);
-        const isHost = room.hostId === ws.user.id;
+        const isHost = comm.leaderId === ws.user.id;
         const isAdmin = ws.user.role === 'admin';
-        const hostPresent = isHost || live.participants.has(room.hostId);
+        const hostPresent = isHost || live.participants.has(comm.leaderId);
 
         if (existing && existing.ws !== ws) {
-          sendWs(existing.ws, {
-            type: 'notice',
-            message: 'You joined this event from another tab.'
-          });
+          sendWs(existing.ws, { type: 'notice', message: 'You joined this meeting from another tab.' });
           existing.ws.currentRoomId = null;
         }
 
-        // Room now has a visitor -> clear 10-minute empty timer!
-        if (room.emptySince !== null) {
-          room.emptySince = null;
-          saveDb();
-        }
+        comm.voiceEmptySince = null;
+        recordCommunityMeetingStreak(comm);
+        saveDb();
 
-        const autoSpeaker = isAdmin || (room.openStageIfHostAway && !hostPresent);
+        const autoSpeaker = isAdmin || (comm.openStageIfHostAway && !hostPresent);
         const defaultRole = isHost ? 'host' : (autoSpeaker ? 'speaker' : 'listener');
 
         const participant = {
@@ -1923,35 +2625,30 @@ wss.on('connection', (ws, req) => {
         };
 
         live.participants.set(ws.user.id, participant);
-        ws.currentRoomId = room.id;
+        ws.currentRoomId = comm.id;
 
-        broadcastToRoom(
-          room.id,
-          {
-            type: 'peer_joined',
-            userId: participant.userId,
-            name: participant.name,
-            role: participant.role
-          },
-          ws.user.id
-        );
+        broadcastToVoiceRoom(comm.id, {
+          type: 'peer_joined',
+          userId: participant.userId,
+          name: participant.name,
+          role: participant.role
+        }, ws.user.id);
 
-        broadcastRoomState(room.id);
-        broadcastLobbyRooms();
+        broadcastVoiceRoomState(comm.id);
+        broadcastLanguageCommunities(comm.language);
         break;
       }
 
-      case 'leave_room': {
-        removeUserFromCurrentRoom(ws);
+      case 'leave_room':
+        removeUserFromCurrentVoiceRoom(ws);
         break;
-      }
 
       case 'request_to_talk': {
-        const roomId = ws.currentRoomId;
-        if (!roomId) return;
-        const live = liveRooms.get(roomId);
-        const room = db.rooms.find((r) => r.id === roomId);
-        if (!live || !room) return;
+        const commId = ws.currentRoomId;
+        if (!commId) return;
+        const live = liveRooms.get(commId);
+        const comm = db.communities.find((c) => c.id === commId);
+        if (!live || !comm) return;
 
         const me = live.participants.get(ws.user.id);
         if (!me || me.role !== 'listener') return;
@@ -1959,9 +2656,8 @@ wss.on('connection', (ws, req) => {
         me.wantsToTalk = true;
         me.requestedAt = Date.now();
 
-        // Notify ONLY host & moderators inside this event room (triggers the in-room bell!)
         for (const p of live.participants.values()) {
-          if (p.userId === room.hostId || p.isAdmin) {
+          if (p.userId === comm.leaderId || p.isAdmin) {
             sendWs(p.ws, {
               type: 'talk_request_received',
               userId: me.userId,
@@ -1970,163 +2666,121 @@ wss.on('connection', (ws, req) => {
             });
           }
         }
-
-        broadcastRoomState(roomId);
-        broadcastLobbyRooms();
+        broadcastVoiceRoomState(commId);
         break;
       }
 
       case 'cancel_talk_request': {
-        const roomId = ws.currentRoomId;
-        if (!roomId) return;
-        const live = liveRooms.get(roomId);
-        if (!live) return;
-
-        const me = live.participants.get(ws.user.id);
+        const commId = ws.currentRoomId;
+        if (!commId) return;
+        const live = liveRooms.get(commId);
+        const me = live && live.participants.get(ws.user.id);
         if (!me) return;
-
         me.wantsToTalk = false;
         me.requestedAt = null;
-        broadcastRoomState(roomId);
-        broadcastLobbyRooms();
+        broadcastVoiceRoomState(commId);
         break;
       }
 
       case 'accept_talk_request': {
-        const roomId = ws.currentRoomId;
-        if (!roomId) return;
-        const room = db.rooms.find((r) => r.id === roomId);
-        const live = liveRooms.get(roomId);
-        if (!room || !live || !isRoomModerator(room, ws.user)) return;
+        const commId = ws.currentRoomId;
+        if (!commId) return;
+        const comm = db.communities.find((c) => c.id === commId);
+        const live = liveRooms.get(commId);
+        if (!comm || !live || !isCommunityModerator(comm, ws.user)) return;
 
         const target = live.participants.get(msg.targetUserId);
         if (!target || target.role === 'host') return;
-
         target.role = 'speaker';
         target.wantsToTalk = false;
         target.requestedAt = null;
 
-        sendWs(target.ws, {
-          type: 'promoted_to_speaker',
-          byName: ws.user.name
-        });
-
-        broadcastRoomState(roomId);
-        broadcastLobbyRooms();
+        sendWs(target.ws, { type: 'promoted_to_speaker', byName: ws.user.name });
+        broadcastVoiceRoomState(commId);
         break;
       }
 
       case 'decline_talk_request': {
-        const roomId = ws.currentRoomId;
-        if (!roomId) return;
-        const room = db.rooms.find((r) => r.id === roomId);
-        const live = liveRooms.get(roomId);
-        if (!room || !live || !isRoomModerator(room, ws.user)) return;
+        const commId = ws.currentRoomId;
+        if (!commId) return;
+        const comm = db.communities.find((c) => c.id === commId);
+        const live = liveRooms.get(commId);
+        if (!comm || !live || !isCommunityModerator(comm, ws.user)) return;
 
         const target = live.participants.get(msg.targetUserId);
         if (!target) return;
-
         target.wantsToTalk = false;
         target.requestedAt = null;
 
-        sendWs(target.ws, {
-          type: 'talk_request_declined',
-          byName: ws.user.name
-        });
-
-        broadcastRoomState(roomId);
-        broadcastLobbyRooms();
+        sendWs(target.ws, { type: 'talk_request_declined', byName: ws.user.name });
+        broadcastVoiceRoomState(commId);
         break;
       }
 
       case 'revoke_speaker': {
-        const roomId = ws.currentRoomId;
-        if (!roomId) return;
-        const room = db.rooms.find((r) => r.id === roomId);
-        const live = liveRooms.get(roomId);
-        if (!room || !live || !isRoomModerator(room, ws.user)) return;
+        const commId = ws.currentRoomId;
+        if (!commId) return;
+        const comm = db.communities.find((c) => c.id === commId);
+        const live = liveRooms.get(commId);
+        if (!comm || !live || !isCommunityModerator(comm, ws.user)) return;
 
         const target = live.participants.get(msg.targetUserId);
         if (!target || target.role !== 'speaker') return;
-
         target.role = 'listener';
         target.micOn = false;
         target.camOn = false;
         target.speaking = false;
-        target.wantsToTalk = false;
-        target.requestedAt = null;
-
-        sendWs(target.ws, {
-          type: 'moved_to_audience',
-          byName: ws.user.name
-        });
-
-        broadcastRoomState(roomId);
-        broadcastLobbyRooms();
+        sendWs(target.ws, { type: 'moved_to_audience', byName: ws.user.name });
+        broadcastVoiceRoomState(commId);
         break;
       }
 
       case 'mute_speaker': {
-        const roomId = ws.currentRoomId;
-        if (!roomId) return;
-        const room = db.rooms.find((r) => r.id === roomId);
-        const live = liveRooms.get(roomId);
-        if (!room || !live || !isRoomModerator(room, ws.user)) return;
+        const commId = ws.currentRoomId;
+        if (!commId) return;
+        const comm = db.communities.find((c) => c.id === commId);
+        const live = liveRooms.get(commId);
+        if (!comm || !live || !isCommunityModerator(comm, ws.user)) return;
 
         const target = live.participants.get(msg.targetUserId);
-        if (!target || (target.role !== 'speaker' && target.role !== 'host')) return;
-
+        if (!target) return;
         target.micOn = false;
         target.speaking = false;
-
-        sendWs(target.ws, {
-          type: 'force_muted',
-          byName: ws.user.name
-        });
-
-        broadcastRoomState(roomId);
+        sendWs(target.ws, { type: 'force_muted', byName: ws.user.name });
+        broadcastVoiceRoomState(commId);
         break;
       }
 
       case 'step_down': {
-        const roomId = ws.currentRoomId;
-        if (!roomId) return;
-        const live = liveRooms.get(roomId);
-        if (!live) return;
-
-        const me = live.participants.get(ws.user.id);
+        const commId = ws.currentRoomId;
+        if (!commId) return;
+        const live = liveRooms.get(commId);
+        const me = live && live.participants.get(ws.user.id);
         if (!me || me.role !== 'speaker') return;
-
         me.role = 'listener';
         me.micOn = false;
         me.camOn = false;
         me.speaking = false;
-        broadcastRoomState(roomId);
-        broadcastLobbyRooms();
+        broadcastVoiceRoomState(commId);
         break;
       }
 
       case 'media_state': {
-        const roomId = ws.currentRoomId;
-        if (!roomId) return;
-        const live = liveRooms.get(roomId);
-        if (!live) return;
-
-        const me = live.participants.get(ws.user.id);
+        const commId = ws.currentRoomId;
+        if (!commId) return;
+        const live = liveRooms.get(commId);
+        const me = live && live.participants.get(ws.user.id);
         if (!me) return;
 
         const canSpeak = me.role === 'host' || me.role === 'speaker';
         if (!canSpeak) {
-          me.micOn = false;
-          me.camOn = false;
-          me.speaking = false;
+          me.micOn = false; me.camOn = false; me.speaking = false;
         } else {
           if (typeof msg.micOn === 'boolean') me.micOn = msg.micOn;
           if (typeof msg.camOn === 'boolean') me.camOn = msg.camOn;
           if (typeof msg.speaking === 'boolean') me.speaking = msg.speaking && me.micOn;
         }
-
-        broadcastToRoom(roomId, {
+        broadcastToVoiceRoom(commId, {
           type: 'participant_media_updated',
           userId: me.userId,
           micOn: me.micOn,
@@ -2137,14 +2791,11 @@ wss.on('connection', (ws, req) => {
       }
 
       case 'webrtc_signal': {
-        const roomId = ws.currentRoomId;
-        if (!roomId) return;
-        const live = liveRooms.get(roomId);
-        if (!live) return;
-
-        const target = live.participants.get(msg.targetUserId);
+        const commId = ws.currentRoomId;
+        if (!commId) return;
+        const live = liveRooms.get(commId);
+        const target = live && live.participants.get(msg.targetUserId);
         if (!target) return;
-
         sendWs(target.ws, {
           type: 'webrtc_signal',
           fromUserId: ws.user.id,
@@ -2153,45 +2804,12 @@ wss.on('connection', (ws, req) => {
         break;
       }
 
-      case 'chat_message': {
-        const roomId = ws.currentRoomId;
-        if (!roomId) return;
-        const live = liveRooms.get(roomId);
-        if (!live) return;
-
-        const text = String(msg.text || '').trim().slice(0, 500);
-        if (!text) return;
-
-        const entry = {
-          id: crypto.randomUUID(),
-          userId: ws.user.id,
-          name: ws.user.name,
-          username: ws.user.username,
-          avatarColor: ws.user.avatarColor,
-          avatarImage: ws.user.avatarImage || '',
-          text,
-          createdAt: Date.now()
-        };
-
-        live.chat.push(entry);
-        if (live.chat.length > 100) {
-          live.chat.shift();
-        }
-
-        broadcastToRoom(roomId, {
-          type: 'chat_message',
-          message: entry
-        });
-        break;
-      }
-
       case 'reaction': {
-        const roomId = ws.currentRoomId;
-        if (!roomId) return;
+        const commId = ws.currentRoomId;
+        if (!commId) return;
         const allowed = ['👋', '👏', '❤️', '🔥', '🎉', '😂'];
         if (!allowed.includes(msg.emoji)) return;
-
-        broadcastToRoom(roomId, {
+        broadcastToVoiceRoom(commId, {
           type: 'reaction',
           userId: ws.user.id,
           name: ws.user.name,
@@ -2207,11 +2825,10 @@ wss.on('connection', (ws, req) => {
 
   ws.on('close', () => {
     allClients.delete(ws);
-    removeUserFromCurrentRoom(ws);
+    removeUserFromCurrentVoiceRoom(ws);
   });
 });
 
-// Boot Server
 (async () => {
   await initPersistence();
   bootstrapEnvAdmin();

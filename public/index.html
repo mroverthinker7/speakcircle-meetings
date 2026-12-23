@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SpeakCircle — Open &amp; Scheduled Events</title>
+  <title>Gather &amp; Build</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <!-- Toast notifications -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <!-- Global Admin Announcement Banner -->
@@ -18,28 +18,32 @@
     <span id="announcementText"></span>
   </div>
 
-  <!-- Top Navigation (Auth, Home, Profile, User Page & Admin) -->
+  <!-- Top Navigation -->
   <header id="mainHeader" class="topbar">
     <div class="topbar-inner">
       <div class="topbar-left">
         <a href="#/" class="brand" id="brandLink">
           <span class="brand-mark" aria-hidden="true">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-              <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2.2" opacity="0.25"/>
-              <path d="M8 10v4M12 7v10M16 10v4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+              <circle cx="9" cy="12" r="5" stroke="currentColor" stroke-width="2.2"/>
+              <circle cx="15" cy="12" r="5" stroke="currentColor" stroke-width="2.2" opacity="0.7"/>
             </svg>
           </span>
-          <span class="brand-text" id="brandSiteName">SpeakCircle</span>
+          <span class="brand-text" id="brandSiteName">Gather &amp; Build</span>
         </a>
 
         <nav id="mainNavLinks" class="nav-links hidden" aria-label="Primary navigation">
           <button type="button" class="nav-link active" id="navHomeBtn">🏠 Home</button>
+          <button type="button" class="nav-link" id="navPostsBtn">📰 Posts</button>
+          <button type="button" class="nav-link hidden" id="navCollabBtn">🤝 Collabs</button>
           <button type="button" class="nav-link" id="navProfileBtn">👤 Profile</button>
           <button type="button" class="nav-link hidden" id="navAdminBtn">🛡️ Admin</button>
         </nav>
       </div>
 
       <div class="topbar-actions">
+        <span id="navLangBadge" class="lang-pill hidden" title="Your language section">🌐 English</span>
+
         <button type="button" class="icon-pill theme-toggle" data-theme-toggle aria-label="Toggle light or dark theme" title="Switch theme">
           <span class="theme-icon-sun" aria-hidden="true">☀️</span>
           <span class="theme-icon-moon" aria-hidden="true">🌙</span>
@@ -47,7 +51,6 @@
         </button>
 
         <div id="navUserMenu" class="user-menu hidden">
-          <!-- Main Site Notifications Bell (Auto-closed rooms, scheduled starts, admin announcements) -->
           <div class="notif-wrap">
             <button type="button" class="icon-bell-btn" id="navNotifBtn" aria-label="Notifications" title="Notifications">
               <span>🔔</span>
@@ -63,8 +66,8 @@
             </div>
           </div>
 
-          <button type="button" class="btn btn-primary btn-sm" id="navCreateRoomBtn">
-            <span>＋</span> New Event
+          <button type="button" class="btn btn-primary btn-sm" id="navCreateCommBtn">
+            <span>＋</span> New Community
           </button>
 
           <button type="button" class="user-chip" id="navUserChip" title="Open my profile">
@@ -79,144 +82,124 @@
     </div>
   </header>
 
-  <!-- AUTH VIEW -->
-  <main id="authView" class="view auth-view">
-    <div class="auth-grid">
-      <section class="auth-hero">
-        <div class="pill-badge">Friendly Open &amp; Scheduled Events</div>
-        <h1 id="authHeroTagline">Gather, talk, and share the stage together.</h1>
-        <p class="auth-lead">
-          Join a cultured, knowledgeable community. Host open conversations, schedule upcoming events, customize your profile page, and raise your hand to speak anytime.
-        </p>
+  <!-- MINIMAL AUTH VIEW (Only Log In & Create Account) -->
+  <main id="authView" class="view auth-view auth-minimal">
+    <div class="auth-center-wrap">
+      <div class="auth-brand-header">
+        <span class="brand-mark brand-mark-lg" aria-hidden="true">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none">
+            <circle cx="9" cy="12" r="5" stroke="currentColor" stroke-width="2.2"/>
+            <circle cx="15" cy="12" r="5" stroke="currentColor" stroke-width="2.2" opacity="0.75"/>
+          </svg>
+        </span>
+        <h1 id="authBrandTitle">Gather &amp; Build</h1>
+      </div>
 
-        <div class="feature-list">
-          <div class="feature-item">
-            <div class="feature-icon feature-indigo">🎙️</div>
-            <div>
-              <h3>Open &amp; Scheduled Events</h3>
-              <p>Start an event immediately or schedule it ahead—scheduled events open automatically even if the host arrives later.</p>
-            </div>
-          </div>
-          <div class="feature-item">
-            <div class="feature-icon feature-mint">🔔</div>
-            <div>
-              <h3>Smart In-Room Speak Bell</h3>
-              <p>Listeners press <strong>Request to Talk</strong> and ring the room's notification bell so hosts can accept them right onto the stage.</p>
-            </div>
-          </div>
-          <div class="feature-item">
-            <div class="feature-icon feature-amber">👤</div>
-            <div>
-              <h3>Personal Profiles &amp; Verified Members</h3>
-              <p>Every member gets a unique <code>@username</code>, custom profile photo, bio, and personal page—verified by Gmail.</p>
-            </div>
-          </div>
+      <div class="card auth-card">
+        <div class="segmented-tabs" role="tablist">
+          <button type="button" class="tab-btn active" id="tabLogin" role="tab" aria-selected="true">Log In</button>
+          <button type="button" class="tab-btn" id="tabRegister" role="tab" aria-selected="false">Create Account</button>
         </div>
-      </section>
 
-      <section class="auth-card-wrap">
-        <div class="card auth-card">
-          <div class="segmented-tabs" role="tablist">
-            <button type="button" class="tab-btn active" id="tabLogin" role="tab" aria-selected="true">Log In</button>
-            <button type="button" class="tab-btn" id="tabRegister" role="tab" aria-selected="false">Create Account</button>
-          </div>
-
-          <!-- Login Form -->
-          <div id="loginPanel">
-            <form id="loginForm" class="auth-form" novalidate>
-              <div class="form-field">
-                <label for="loginIdentifier">Gmail or Username</label>
-                <input id="loginIdentifier" name="identifier" type="text" placeholder="you@gmail.com or username" autocomplete="username" required />
-              </div>
-              <div class="form-field">
-                <label for="loginPassword">Password</label>
-                <input id="loginPassword" name="password" type="password" placeholder="Enter your password" autocomplete="current-password" required />
-              </div>
-              <p class="form-error hidden" id="loginError"></p>
-              <button type="submit" class="btn btn-primary btn-full">Log In</button>
-            </form>
-          </div>
-
-          <!-- Register Panel (Gmail + 5-digit code) -->
-          <div id="registerPanel" class="hidden">
-            <div id="firstAdminNotice" class="info-banner hidden">
-              🛡️ You're creating the first account—it will automatically receive <strong>Site Admin</strong> access!
+        <!-- Login Form -->
+        <div id="loginPanel">
+          <form id="loginForm" class="auth-form" novalidate>
+            <div class="form-field">
+              <label for="loginIdentifier">Gmail or Username</label>
+              <input id="loginIdentifier" type="text" placeholder="you@gmail.com or username" autocomplete="username" required />
             </div>
-            <div id="registrationsClosedNotice" class="form-error hidden">
-              New account registrations are currently paused by the administrator.
+            <div class="form-field">
+              <label for="loginPassword">Password</label>
+              <input id="loginPassword" type="password" placeholder="Enter your password" autocomplete="current-password" required />
             </div>
-
-            <!-- Step 1: Enter details & send 5-digit code -->
-            <form id="registerForm" class="auth-form" novalidate>
-              <div class="form-field">
-                <label for="regName">Display Name</label>
-                <input id="regName" type="text" placeholder="e.g. Alex Morgan" autocomplete="name" required />
-              </div>
-              <div class="form-field">
-                <label for="regUsername">Unique Username</label>
-                <input id="regUsername" type="text" placeholder="e.g. alex_m (letters, numbers, _)" autocomplete="username" required />
-                <p class="field-hint hidden" id="regUsernameHint"></p>
-              </div>
-              <div class="form-field">
-                <label for="regEmail">Gmail Address</label>
-                <input id="regEmail" type="email" placeholder="yourname@gmail.com" autocomplete="email" required />
-              </div>
-              <div class="form-field">
-                <label for="regPassword">Password</label>
-                <input id="regPassword" type="password" placeholder="At least 4 characters" autocomplete="new-password" required />
-              </div>
-              <p class="form-error hidden" id="registerError"></p>
-              <button type="submit" class="btn btn-primary btn-full" id="sendCodeBtn">Send 5-Digit Verification Code</button>
-            </form>
-
-            <!-- Step 2: Enter 5-digit Gmail code -->
-            <form id="verifyCodeForm" class="auth-form hidden" novalidate>
-              <div class="info-banner" id="verifyCodeInfo">
-                We sent a 5-digit verification code to your Gmail address.
-              </div>
-              <div class="info-banner preview-code-box hidden" id="previewCodeBanner"></div>
-              <div class="form-field">
-                <label for="verifyCodeInput">5-Digit Verification Code</label>
-                <input id="verifyCodeInput" type="text" inputmode="numeric" maxlength="5" placeholder="12345" class="code-input" required />
-              </div>
-              <p class="form-error hidden" id="verifyCodeError"></p>
-              <button type="submit" class="btn btn-primary btn-full">Verify Gmail &amp; Create Account</button>
-              <button type="button" class="btn btn-ghost btn-full btn-sm" id="backToRegisterBtn" style="margin-top:0.5rem;">← Edit details or resend code</button>
-            </form>
-          </div>
+            <p class="form-error hidden" id="loginError"></p>
+            <button type="submit" class="btn btn-primary btn-full">Log In</button>
+          </form>
         </div>
-      </section>
+
+        <!-- Register Panel (Language + Gmail 5-Digit Verification) -->
+        <div id="registerPanel" class="hidden">
+          <div id="firstAdminNotice" class="info-banner hidden">
+            🛡️ First account created automatically receives <strong>Site Admin</strong> access.
+          </div>
+          <div id="registrationsClosedNotice" class="form-error hidden">
+            New registrations are currently paused by the administrator.
+          </div>
+
+          <form id="registerForm" class="auth-form" novalidate>
+            <div class="form-field">
+              <label for="regName">Display Name</label>
+              <input id="regName" type="text" placeholder="e.g. Alex Morgan" autocomplete="name" required />
+            </div>
+            <div class="form-field">
+              <label for="regUsername">Unique Username</label>
+              <input id="regUsername" type="text" placeholder="letters, numbers, underscores" autocomplete="username" required />
+              <p class="field-hint hidden" id="regUsernameHint"></p>
+            </div>
+            <div class="form-field">
+              <label for="regLanguage">Community Language Section</label>
+              <select id="regLanguage" required></select>
+              <p class="field-hint">You will only see communities, posts, and leaders in your chosen language.</p>
+            </div>
+            <div class="form-field">
+              <label for="regEmail">Gmail Address</label>
+              <input id="regEmail" type="email" placeholder="yourname@gmail.com" autocomplete="email" required />
+            </div>
+            <div class="form-field">
+              <label for="regPassword">Password</label>
+              <input id="regPassword" type="password" placeholder="At least 4 characters" autocomplete="new-password" required />
+            </div>
+            <p class="form-error hidden" id="registerError"></p>
+            <button type="submit" class="btn btn-primary btn-full" id="sendCodeBtn">Send 5-Digit Code to Gmail</button>
+          </form>
+
+          <!-- Step 2: Enter 5-Digit Gmail Code -->
+          <form id="verifyCodeForm" class="auth-form hidden" novalidate>
+            <div class="info-banner" id="verifyCodeInfo">
+              We sent a 5-digit verification code to your Gmail inbox.
+            </div>
+            <div class="info-banner preview-code-box hidden" id="previewCodeBanner"></div>
+            <div class="form-field">
+              <label for="verifyCodeInput">5-Digit Verification Code</label>
+              <input id="verifyCodeInput" type="text" inputmode="numeric" maxlength="5" placeholder="12345" class="code-input" required />
+            </div>
+            <p class="form-error hidden" id="verifyCodeError"></p>
+            <button type="submit" class="btn btn-primary btn-full">Verify Gmail &amp; Continue</button>
+            <button type="button" class="btn btn-ghost btn-full btn-sm" id="backToRegisterBtn" style="margin-top:0.5rem;">← Edit details or resend code</button>
+          </form>
+        </div>
+      </div>
     </div>
   </main>
 
-  <!-- ONBOARDING VIEW: COMMUNITY RULES & SIMPLE QUIZ -->
+  <!-- ONBOARDING VIEW: COMMUNITY RULES & 5-QUESTION QUIZ -->
   <main id="onboardingView" class="view onboarding-view hidden">
     <div class="container narrow-container">
-      <!-- Step A: Read Rules -->
       <section id="rulesStepCard" class="card onboarding-card">
-        <span class="pill-badge">Community Guidelines</span>
-        <h1>Website Rules</h1>
-        <p class="muted" style="margin-bottom:1.25rem;">Please read every rule carefully before taking the short confirmation quiz.</p>
+        <span class="pill-badge">Gather &amp; Build Guidelines</span>
+        <h1>Website Rules &amp; How Our Circle Works</h1>
+        <p class="muted" style="margin-bottom:1.1rem;">
+          On Gather &amp; Build, every member belongs to their chosen language section, joins focused communities after speaking with the community leader, shares ideas and files respectfully, and keeps a daily meeting streak alive.
+        </p>
 
         <ol id="onboardingRulesList" class="rules-list"></ol>
 
         <label class="rules-agree-box">
           <input type="checkbox" id="rulesAgreeCheckbox" />
-          <span><strong>I have read the website rules</strong> and agree to follow them as a member of this community.</span>
+          <span><strong>I have read the website rules</strong> and agree to uphold a respectful, knowledgeable community.</span>
         </label>
 
         <div class="onboarding-actions">
           <button type="button" class="btn btn-primary btn-lg" id="startQuizBtn" disabled>
-            Take the Simple Rules Quiz →
+            Take the 5-Question Quiz →
           </button>
         </div>
       </section>
 
-      <!-- Step B: Simple Rules Quiz -->
       <section id="quizStepCard" class="card onboarding-card hidden">
         <span class="pill-badge">Step 2 of 2</span>
-        <h1>Simple Rules Quiz</h1>
-        <p class="muted" style="margin-bottom:1.25rem;">Answer these quick questions to confirm you have understood our rules.</p>
+        <h1>Community Rules Quiz (5 Questions)</h1>
+        <p class="muted" style="margin-bottom:1.25rem;">Answer all 5 questions correctly to confirm you have understood our rules.</p>
 
         <form id="rulesQuizForm" novalidate>
           <div id="quizQuestionsContainer" class="quiz-list"></div>
@@ -230,54 +213,286 @@
     </div>
   </main>
 
-  <!-- HOME VIEW: OPEN EVENTS & SCHEDULED EVENTS -->
-  <main id="meetingsView" class="view meetings-view hidden">
+  <!-- HOME VIEW: LANGUAGE-SCOPED COMMUNITIES DIRECTORY -->
+  <main id="communitiesView" class="view meetings-view hidden">
     <div class="container">
       <section class="dashboard-hero">
         <div>
-          <span class="pill-badge">Home • Events Hub</span>
-          <h1>Open Events</h1>
-          <p class="muted">Join an open conversation right now, browse upcoming scheduled events, or start your own.</p>
+          <span class="pill-badge" id="homeLangPill">🌐 English Section</span>
+          <h1>Communities</h1>
+          <p class="muted">Create a focused community around your goals, or request to join one in your language section.</p>
         </div>
-        <button type="button" class="btn btn-primary btn-lg" id="heroCreateRoomBtn">
-          <span>＋</span> Create Event
+        <button type="button" class="btn btn-primary btn-lg" id="heroCreateCommBtn">
+          <span>＋</span> Create Community
         </button>
       </section>
 
       <section class="filters-bar">
         <div class="search-box">
           <span class="search-icon" aria-hidden="true">🔍</span>
-          <input type="search" id="roomSearchInput" placeholder="Search open or scheduled events by title, host, or topic..." />
+          <input type="search" id="commSearchInput" placeholder="Search communities by name, purpose, leader, or topic..." />
         </div>
         <div class="topic-pills" id="topicFilterBar"></div>
       </section>
 
-      <!-- Open Events Section -->
-      <section class="events-block" aria-label="Open events">
+      <!-- My Communities -->
+      <section id="myCommsSection" class="events-block hidden">
         <div class="events-section-header">
-          <h2><span class="live-dot"></span> Open Events <span class="count-pill" id="openEventsCount">0</span></h2>
-          <span class="section-hint" id="emptyTimeoutHint">Empty rooms auto-close after 10 min with no visitors</span>
+          <h2>⭐ My Communities <span class="count-pill" id="myCommsCount">0</span></h2>
         </div>
-        <div id="meetingsGrid" class="meetings-grid"></div>
-        <div id="meetingsEmpty" class="empty-state hidden">
-          <div class="empty-icon">🎙️</div>
-          <h2>No open events right now</h2>
-          <p>Start an open event or schedule one for later—people can join right away!</p>
-          <button type="button" class="btn btn-primary" id="emptyCreateRoomBtn">＋ Create Event</button>
+        <div id="myCommsGrid" class="meetings-grid"></div>
+      </section>
+
+      <!-- Discover All Communities in User's Language -->
+      <section class="events-block">
+        <div class="events-section-header">
+          <h2>🌐 Discover Communities <span class="count-pill" id="allCommsCount">0</span></h2>
+          <span class="section-hint" id="discoverLangHint">Showing communities in your language only</span>
+        </div>
+        <div id="communitiesGrid" class="meetings-grid"></div>
+        <div id="communitiesEmpty" class="empty-state hidden">
+          <div class="empty-icon">🌱</div>
+          <h2>No communities in your language section yet</h2>
+          <p>Be the first leader—open a community for your interest or project!</p>
+          <button type="button" class="btn btn-primary" id="emptyCreateCommBtn">＋ Create First Community</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- COMMUNITY HUB VIEW (#/community/:id) -->
+  <main id="communityView" class="view community-view hidden">
+    <div class="container">
+      <div class="comm-top-nav">
+        <button type="button" class="btn btn-ghost btn-sm" id="commBackHomeBtn">← Home</button>
+        <div class="comm-top-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="commCopyLinkBtn">🔗 Copy Link</button>
+          <button type="button" class="btn btn-danger-soft btn-sm hidden" id="commLeaveBtn">🚪 Leave Community</button>
+          <button type="button" class="btn btn-danger-soft btn-sm hidden" id="commDeleteBtn">🗑️ Delete Community</button>
+        </div>
+      </div>
+
+      <!-- Community Header Card -->
+      <section class="card comm-hero-card">
+        <div class="comm-hero-left">
+          <div class="comm-badges-row">
+            <span class="topic-tag" id="commTopicBadge">Topic</span>
+            <span class="lang-pill" id="commLangBadge">🌐 English</span>
+            <span class="streak-pill" id="commStreakBadge">🔥 0 day streak</span>
+            <span class="code-tag" id="commCodeBadge">#000000</span>
+          </div>
+          <h1 id="commNameDisplay">Community Name</h1>
+          <p class="comm-purpose" id="commPurposeDisplay"></p>
+          <p class="muted" id="commDescDisplay"></p>
+          <div class="meeting-host" id="commLeaderRow" style="margin-top:0.75rem;"></div>
+        </div>
+
+        <!-- Live / Scheduled Voice Meeting Action Box -->
+        <div class="comm-voice-box" id="commVoiceBox">
+          <div id="commVoiceStatusText" class="comm-voice-status">No voice meeting active right now</div>
+          <div class="comm-voice-buttons" id="commVoiceButtons"></div>
         </div>
       </section>
 
-      <!-- Scheduled Events Section -->
-      <section class="events-block scheduled-block" aria-label="Scheduled events">
-        <div class="events-section-header">
-          <h2>📅 Scheduled Events <span class="count-pill" id="scheduledEventsCount">0</span></h2>
-          <span class="section-hint">Scheduled events begin automatically at their start time—even if the host hasn't joined yet!</span>
+      <!-- Non-Member Join Request & Pre-Join Chat with Leader -->
+      <section id="commJoinGate" class="card comm-join-gate hidden">
+        <div id="alreadyInAnotherCommNotice" class="info-banner hidden">
+          You already belong to another community. Each person can only be in one community at a time—leave your current community first if you want to join this one.
         </div>
-        <div id="scheduledGrid" class="meetings-grid"></div>
-        <div id="scheduledEmpty" class="empty-state compact-empty hidden">
-          <p class="muted">No upcoming scheduled events yet. Click <strong>Create Event</strong> and choose <strong>Schedule for Later</strong> to plan one!</p>
+        <div id="joinStartBlock">
+          <h2>Request to Join This Community</h2>
+          <p class="muted" style="margin-bottom:1rem;">Introduce yourself to the community leader. You'll be able to chat with the leader before they decide to accept your membership.</p>
+          <form id="startJoinReqForm" class="join-intro-form">
+            <textarea id="joinIntroInput" rows="3" maxlength="500" placeholder="Hi! Tell the leader why you'd like to join and what you're excited to learn or build..." required></textarea>
+            <button type="submit" class="btn btn-primary">✋ Send Join Request &amp; Start Chat</button>
+          </form>
+        </div>
+
+        <div id="joinConversationBlock" class="hidden">
+          <div class="admin-section-bar">
+            <div>
+              <h2>💬 Conversation with Community Leader</h2>
+              <p class="muted">Your request is pending. Talk with the leader here—once accepted, you'll unlock the full community chat, files, and voice meetings!</p>
+            </div>
+            <button type="button" class="btn btn-danger-soft btn-sm" id="cancelMyJoinReqBtn">Cancel Request</button>
+          </div>
+          <div id="applicantChatMessages" class="thread-messages"></div>
+          <form id="applicantChatForm" class="chat-form">
+            <input type="text" id="applicantChatInput" placeholder="Reply to the leader..." maxlength="500" required />
+            <button type="submit" class="btn btn-primary btn-sm">Send</button>
+          </form>
         </div>
       </section>
+
+      <!-- Member Workspace Tabs -->
+      <section id="commMemberArea" class="hidden">
+        <div class="admin-tabs" role="tablist">
+          <button type="button" class="admin-tab active" data-comm-tab="chat">💬 Community Chat &amp; Files</button>
+          <button type="button" class="admin-tab" data-comm-tab="goals">🎯 Goals &amp; Streak</button>
+          <button type="button" class="admin-tab" data-comm-tab="members">👥 Members <span class="tab-badge" id="commMembersBadge">0</span></button>
+          <button type="button" class="admin-tab hidden" data-comm-tab="requests" id="commRequestsTabBtn">
+            📩 Join Requests <span class="tab-badge" id="commRequestsBadge">0</span>
+          </button>
+        </div>
+
+        <!-- Tab 1: Community Chat with Pictures & Files -->
+        <section id="commTabChat" class="card comm-chat-card">
+          <div id="commChatMessages" class="comm-chat-messages"></div>
+          <div id="commAttachmentPreview" class="attachment-preview hidden">
+            <span id="commAttachmentName">file.png</span>
+            <button type="button" class="btn-link" id="clearAttachmentBtn">Remove ✕</button>
+          </div>
+          <form id="commChatForm" class="comm-chat-form">
+            <label class="icon-bell-btn" for="commFileInput" title="Attach image or file (max 1.8 MB)" style="cursor:pointer;">📎</label>
+            <input type="file" id="commFileInput" class="hidden" />
+            <input type="text" id="commChatInput" placeholder="Message your community or attach a picture/file..." maxlength="1000" autocomplete="off" />
+            <button type="submit" class="btn btn-primary btn-sm">Send</button>
+          </form>
+        </section>
+
+        <!-- Tab 2: Community Goals & Daily Streak -->
+        <section id="commTabGoals" class="card admin-panel hidden">
+          <div class="streak-banner">
+            <div class="streak-fire">🔥</div>
+            <div>
+              <h2 id="goalsStreakHeading">0-Day Community Meeting Streak</h2>
+              <p class="muted" id="goalsStreakSub">Hold a live voice meeting each day to keep your community streak growing!</p>
+            </div>
+          </div>
+
+          <form id="addGoalForm" class="broadcast-form hidden" style="margin-bottom:1.25rem;">
+            <input type="text" id="newGoalInput" maxlength="160" placeholder="Add a new community goal (e.g. Ship our mini-project by Friday)..." required />
+            <button type="submit" class="btn btn-primary btn-sm">＋ Add Goal</button>
+          </form>
+
+          <div id="commGoalsList" class="goals-list"></div>
+          <p id="commGoalsEmpty" class="muted hidden">No community goals added yet.</p>
+        </section>
+
+        <!-- Tab 3: Members -->
+        <section id="commTabMembers" class="card admin-panel hidden">
+          <h2>Community Members</h2>
+          <div id="commMembersList" class="admin-list" style="margin-top:1rem;"></div>
+        </section>
+
+        <!-- Tab 4: Leader Join Requests + 1-on-1 Chat before Accepting -->
+        <section id="commTabRequests" class="card admin-panel hidden">
+          <h2>Pending Join Requests</h2>
+          <p class="muted admin-panel-desc">Talk with each applicant first, then accept them into your community or cancel their request.</p>
+          <div id="leaderJoinRequestsList" class="join-requests-grid"></div>
+          <div id="leaderJoinRequestsEmpty" class="sidebar-empty hidden">
+            <div class="sidebar-empty-icon">📩</div>
+            <p>No pending join requests right now.</p>
+          </div>
+        </section>
+      </section>
+    </div>
+  </main>
+
+  <!-- POSTS FEED VIEW (#/posts) -->
+  <main id="postsView" class="view meetings-view hidden">
+    <div class="container narrow-container">
+      <section class="dashboard-hero">
+        <div>
+          <span class="pill-badge" id="postsLangBadge">🌐 Community Posts</span>
+          <h1>Community Updates &amp; Projects</h1>
+          <p class="muted">Community leaders share milestones, successes, and projects looking for collaborators.</p>
+        </div>
+        <button type="button" class="btn btn-primary hidden" id="openNewPostBtn">✍️ Publish Post</button>
+      </section>
+
+      <!-- Leader Post Composer -->
+      <section id="postComposerCard" class="card admin-panel hidden" style="margin-bottom:1.5rem;">
+        <h2>Share a Community Update</h2>
+        <form id="createPostForm" style="margin-top:1rem;">
+          <div class="admin-settings-grid">
+            <div class="form-field">
+              <label for="postCommSelect">Community</label>
+              <select id="postCommSelect" required></select>
+            </div>
+            <div class="form-field">
+              <label for="postStatusSelect">Post Tag</label>
+              <select id="postStatusSelect">
+                <option value="Update">Update</option>
+                <option value="Milestone">Milestone / Success</option>
+                <option value="Looking for Collaborators">Looking for Collaborators</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-field">
+            <label for="postTitleInput">Title</label>
+            <input type="text" id="postTitleInput" maxlength="100" placeholder="e.g. We launched our open-source study helper!" required />
+          </div>
+          <div class="form-field">
+            <label for="postBodyInput">Details</label>
+            <textarea id="postBodyInput" rows="4" maxlength="1200" placeholder="Share your progress, wins, or how another community could team up with yours..." required></textarea>
+          </div>
+          <div class="form-field">
+            <label for="postImageInput">Optional Image</label>
+            <input type="file" id="postImageInput" accept="image/jpeg,image/png,image/webp" />
+          </div>
+          <div class="modal-footer" style="margin-top:0.5rem;">
+            <button type="button" class="btn btn-ghost btn-sm" id="cancelPostBtn">Cancel</button>
+            <button type="submit" class="btn btn-primary btn-sm">Publish Post</button>
+          </div>
+        </form>
+      </section>
+
+      <div id="postsList" class="posts-feed"></div>
+      <div id="postsEmpty" class="empty-state hidden">
+        <div class="empty-icon">📰</div>
+        <h2>No posts in your language section yet</h2>
+        <p>Community leaders can share updates, project milestones, and collaboration calls here.</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- LEADER-TO-LEADER COLLABORATION VIEW (#/collab — STRICTLY LEADERS ONLY!) -->
+  <main id="collabView" class="view collab-view hidden">
+    <div class="container">
+      <section class="dashboard-hero" style="margin-bottom:1.25rem;">
+        <div>
+          <span class="pill-badge">🤝 Leaders Only</span>
+          <h1>Community Collaborations</h1>
+          <p class="muted">Private messages strictly between community leaders in your language section to share ideas and team up on projects.</p>
+        </div>
+      </section>
+
+      <div class="collab-layout">
+        <aside class="card collab-sidebar">
+          <div class="collab-sidebar-section">
+            <h3>Active Leader Chats</h3>
+            <div id="collabThreadsList" class="collab-list"></div>
+            <p id="collabThreadsEmpty" class="muted hidden" style="font-size:0.84rem;">No leader chats started yet.</p>
+          </div>
+          <hr class="admin-divider" style="margin:1rem 0;" />
+          <div class="collab-sidebar-section">
+            <h3>Other Community Leaders</h3>
+            <div id="availableLeadersList" class="collab-list"></div>
+            <p id="availableLeadersEmpty" class="muted hidden" style="font-size:0.84rem;">No other leaders in your language section yet.</p>
+          </div>
+        </aside>
+
+        <section class="card collab-chat-area">
+          <div id="collabEmptyState" class="empty-state" style="border:none;margin:auto;">
+            <div class="empty-icon">🤝</div>
+            <h2>Select a Community Leader</h2>
+            <p>Pick a conversation or click a leader on the left (or click <strong>Collaborate</strong> on any Post) to start discussing a project.</p>
+          </div>
+
+          <div id="collabActiveChat" class="collab-active-chat hidden">
+            <div class="collab-chat-header">
+              <div id="collabPeerInfo" class="meeting-host"></div>
+              <span class="topic-tag" id="collabTopicTag">Collaboration</span>
+            </div>
+            <div id="collabMessagesList" class="comm-chat-messages"></div>
+            <form id="collabMessageForm" class="chat-form">
+              <input type="text" id="collabMessageInput" placeholder="Write to this community leader..." maxlength="800" required />
+              <button type="submit" class="btn btn-primary btn-sm">Send</button>
+            </form>
+          </div>
+        </section>
+      </div>
     </div>
   </main>
 
@@ -288,7 +503,7 @@
         <div>
           <button type="button" class="btn btn-ghost btn-sm" id="profileBackHomeBtn">← Home</button>
           <h1>My Profile</h1>
-          <p class="muted">Customize your photo, unique username, display name, and bio.</p>
+          <p class="muted">Edit your profile photo, unique username, display name, and bio.</p>
         </div>
         <div class="profile-header-actions">
           <button type="button" class="btn btn-secondary btn-sm" id="viewMyPublicPageBtn">🌐 View My Page</button>
@@ -301,7 +516,7 @@
           <div class="avatar avatar-xl" id="profilePreviewAvatar">U</div>
           <div class="profile-photo-controls">
             <h3>Profile Photo</h3>
-            <p class="muted" style="font-size:0.86rem;margin-bottom:0.75rem;">Upload a JPG, PNG, or WebP photo. It will be cropped neatly to a circle.</p>
+            <p class="muted" style="font-size:0.86rem;margin-bottom:0.75rem;">Upload or change your photo anytime.</p>
             <div class="photo-btn-group">
               <label class="btn btn-primary btn-sm" for="avatarFileInput" style="cursor:pointer;">📷 Upload / Change Photo</label>
               <input type="file" id="avatarFileInput" accept="image/jpeg,image/png,image/webp" class="hidden" />
@@ -321,13 +536,20 @@
             <input id="profUsername" type="text" maxlength="24" required />
             <p class="field-hint hidden" id="profUsernameHint"></p>
           </div>
-          <div class="form-field">
-            <label for="profEmail">Gmail Account <span class="muted">(verified)</span></label>
-            <input id="profEmail" type="text" disabled />
+          <div class="admin-settings-grid">
+            <div class="form-field">
+              <label for="profEmail">Gmail Account</label>
+              <input id="profEmail" type="text" disabled />
+            </div>
+            <div class="form-field">
+              <label for="profLang">System &amp; Community Language</label>
+              <select id="profLang"></select>
+              <p class="field-hint">Changes both the website language and your language section.</p>
+            </div>
           </div>
           <div class="form-field">
             <label for="profBio">Bio <span class="muted" id="bioCharCount">(0/280)</span></label>
-            <textarea id="profBio" rows="4" maxlength="280" placeholder="Tell the community about your interests, skills, or favorite topics..."></textarea>
+            <textarea id="profBio" rows="4" maxlength="280" placeholder="Share your interests, skills, or projects..."></textarea>
           </div>
           <p class="form-error hidden" id="profileError"></p>
           <div class="profile-form-footer">
@@ -352,6 +574,7 @@
             <div class="user-hero-title-row">
               <h1 id="publicUserName">User Name</h1>
               <span class="status-badge status-admin hidden" id="publicUserAdminBadge">Admin</span>
+              <span class="lang-pill" id="publicUserLangBadge">🌐 English</span>
             </div>
             <p class="user-hero-handle" id="publicUserHandle">@username</p>
             <p class="user-hero-bio" id="publicUserBio"></p>
@@ -366,50 +589,39 @@
 
       <section class="events-block" style="margin-top:1.75rem;">
         <div class="events-section-header">
-          <h2><span class="live-dot"></span> Open Events by <span id="publicUserOpenOwner">this user</span></h2>
+          <h2>Communities</h2>
         </div>
-        <div id="publicUserOpenGrid" class="meetings-grid"></div>
-        <p id="publicUserOpenEmpty" class="muted hidden">No open events right now.</p>
-      </section>
-
-      <section class="events-block" style="margin-top:1.75rem;">
-        <div class="events-section-header">
-          <h2>📅 Scheduled Events</h2>
-        </div>
-        <div id="publicUserScheduledGrid" class="meetings-grid"></div>
-        <p id="publicUserScheduledEmpty" class="muted hidden">No scheduled events right now.</p>
+        <div id="publicUserCommsGrid" class="meetings-grid"></div>
+        <p id="publicUserCommsEmpty" class="muted hidden">Not part of any communities yet.</p>
       </section>
     </div>
   </main>
 
-  <!-- LIVE EVENT ROOM VIEW -->
+  <!-- LIVE COMMUNITY VOICE/VIDEO MEETING VIEW -->
   <main id="roomView" class="view room-view hidden">
     <header class="room-header">
       <div class="room-header-left">
-        <button type="button" class="btn btn-ghost btn-sm" id="backToMeetingsBtn">🏠 Home</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="backToCommunityBtn">← Community</button>
         <div class="room-title-block">
           <div class="room-title-row">
-            <h1 id="roomTitleDisplay">Loading event...</h1>
+            <h1 id="roomTitleDisplay">Community Meeting</h1>
+            <span class="streak-pill" id="roomStreakDisplay">🔥 0d</span>
             <span class="topic-tag hidden" id="roomTopicDisplay"></span>
-            <span class="code-tag hidden" id="roomCodeDisplay"></span>
           </div>
           <p class="room-submeta" id="roomMetaDisplay">Connecting...</p>
         </div>
       </div>
 
       <div class="room-header-right">
-        <!-- Dedicated In-Room Speak Requests Notification Bell -->
-        <button type="button" class="icon-bell-btn room-bell-btn" id="roomNotifBell" aria-label="Speak request notifications" title="Speak requests in this room">
+        <button type="button" class="icon-bell-btn room-bell-btn" id="roomNotifBell" aria-label="Speak requests" title="Speak requests in this room">
           <span>🔔</span>
           <span class="bell-badge hidden" id="roomBellBadge">0</span>
         </button>
-
-        <button type="button" class="btn btn-secondary btn-sm" id="copyInviteBtn">🔗 Invite</button>
         <button type="button" class="icon-pill theme-toggle" data-theme-toggle aria-label="Toggle theme" title="Switch theme">
           <span class="theme-icon-sun" aria-hidden="true">☀️</span>
           <span class="theme-icon-moon" aria-hidden="true">🌙</span>
         </button>
-        <button type="button" class="btn btn-danger btn-sm hidden" id="endMeetingBtn">End Event</button>
+        <button type="button" class="btn btn-danger btn-sm hidden" id="endMeetingBtn">End Meeting</button>
       </div>
     </header>
 
@@ -417,12 +629,10 @@
       <div class="room-main">
         <div id="reactionsLayer" class="reactions-layer" aria-hidden="true"></div>
 
-        <!-- Host Away Open-Stage Notice -->
         <div id="openStageAwayBanner" class="info-banner hidden">
-          🎙️ The host isn't in the room yet—<strong>Open Stage</strong> is active so you can talk and share video freely!
+          🎙️ The community leader isn't here yet—<strong>Open Stage</strong> is active so members can talk freely!
         </div>
 
-        <!-- Promoted Banner -->
         <div id="promotedBanner" class="promoted-banner hidden">
           <div class="promoted-banner-text">
             <strong>🎉 You're approved to talk!</strong>
@@ -435,30 +645,27 @@
           </div>
         </div>
 
-        <!-- Stage Section -->
         <section class="stage-section">
           <div class="section-heading">
             <h2><span class="live-dot"></span> On Stage <span class="count-pill" id="stageCount">0</span></h2>
-            <span class="section-hint" id="stageHint">Host &amp; approved speakers</span>
+            <span class="section-hint">Leader &amp; approved speakers</span>
           </div>
           <div id="stageGrid" class="stage-grid"></div>
         </section>
 
-        <!-- Audience Section -->
         <section class="audience-section">
           <div class="section-heading">
             <h2>Audience <span class="count-pill" id="audienceCount">0</span></h2>
-            <span class="section-hint">Listeners can press <strong>Request to Talk</strong> below</span>
+            <span class="section-hint">Press <strong>Request to Talk</strong> below to join the stage</span>
           </div>
           <div id="audienceGrid" class="audience-grid"></div>
           <p id="audienceEmpty" class="audience-empty hidden">No listeners in the audience right now.</p>
         </section>
       </div>
 
-      <!-- Right Sidebar: Speak Requests, People, Chat -->
       <aside id="roomSidebar" class="room-sidebar">
         <div class="sidebar-mobile-header">
-          <strong>Event Panel</strong>
+          <strong>Meeting Panel</strong>
           <button type="button" class="icon-close" id="closeSidebarBtn" aria-label="Close panel">✕</button>
         </div>
         <div class="sidebar-tabs" role="tablist">
@@ -474,9 +681,7 @@
         </div>
 
         <div id="panelRequests" class="sidebar-panel">
-          <div class="panel-intro" id="requestsIntro">
-            People who press <strong>Request to Talk</strong> appear here.
-          </div>
+          <div class="panel-intro" id="requestsIntro">People who press <strong>Request to Talk</strong> ring the room bell and appear here.</div>
           <div id="speakRequestsList" class="requests-list"></div>
           <div id="requestsEmpty" class="sidebar-empty">
             <div class="sidebar-empty-icon">✋</div>
@@ -489,18 +694,15 @@
         </div>
 
         <div id="panelChat" class="sidebar-panel chat-panel hidden">
-          <div id="chatMessages" class="chat-messages">
-            <div class="chat-welcome">Say hi to everyone in the event! 👋</div>
-          </div>
+          <div id="chatMessages" class="chat-messages"></div>
           <form id="chatForm" class="chat-form">
-            <input type="text" id="chatInput" placeholder="Type a friendly message..." maxlength="500" autocomplete="off" />
+            <input type="text" id="chatInput" placeholder="Send message to community chat..." maxlength="1000" autocomplete="off" />
             <button type="submit" class="btn btn-primary btn-sm">Send</button>
           </form>
         </div>
       </aside>
     </div>
 
-    <!-- Bottom Control Dock -->
     <footer class="room-controls-wrap">
       <div class="room-controls">
         <button type="button" class="ctrl-btn" id="btnMic" title="Toggle Microphone">
@@ -533,13 +735,13 @@
           </button>
         </div>
 
-        <button type="button" class="ctrl-btn ctrl-sidebar-toggle" id="btnToggleSidebar" title="Toggle Requests &amp; Chat">
+        <button type="button" class="ctrl-btn ctrl-sidebar-toggle" id="btnToggleSidebar" title="Toggle Panel">
           <span class="ctrl-icon">💬</span>
           <span class="ctrl-label">Panel</span>
           <span class="ctrl-dot hidden" id="mobilePanelDot"></span>
         </button>
 
-        <button type="button" class="ctrl-btn ctrl-leave" id="btnLeave" title="Leave Event">
+        <button type="button" class="ctrl-btn ctrl-leave" id="btnLeave" title="Leave Meeting">
           <span class="ctrl-icon">🚪</span>
           <span class="ctrl-label">Leave</span>
         </button>
@@ -556,32 +758,30 @@
         <div>
           <button type="button" class="btn btn-ghost btn-sm" id="adminBackBtn">← Back to Home</button>
           <h1>🛡️ Admin Control Panel</h1>
-          <p class="muted">Manage site settings, community rules &amp; quiz, events, users, Google Drive backups, and broadcasts.</p>
+          <p class="muted">Control site settings, rules &amp; 5-question quiz, communities across all languages, users, and Google Drive backups.</p>
         </div>
-        <div class="admin-header-actions">
-          <button type="button" class="btn btn-secondary btn-sm" id="adminRefreshBtn">↻ Refresh Data</button>
-        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="adminRefreshBtn">↻ Refresh Data</button>
       </section>
 
-      <section class="admin-stats-grid" aria-label="Platform statistics">
+      <section class="admin-stats-grid">
         <div class="stat-card">
           <span class="stat-label">Registered Users</span>
           <strong class="stat-value" id="statTotalUsers">0</strong>
           <span class="stat-sub" id="statUserMeta">0 admins • 0 banned</span>
         </div>
         <div class="stat-card">
-          <span class="stat-label">Open Events</span>
-          <strong class="stat-value" id="statActiveRooms">0</strong>
-          <span class="stat-sub" id="statScheduledMeta">0 scheduled</span>
+          <span class="stat-label">Communities</span>
+          <strong class="stat-value" id="statTotalComms">0</strong>
+          <span class="stat-sub" id="statMeetingsMeta">0 live • 0 scheduled</span>
         </div>
         <div class="stat-card">
           <span class="stat-label">Online Right Now</span>
           <strong class="stat-value" id="statOnlineCount">0</strong>
-          <span class="stat-sub" id="statInRoomsMeta">0 inside events</span>
+          <span class="stat-sub">Active sessions</span>
         </div>
         <div class="stat-card">
-          <span class="stat-label">Storage &amp; Auth</span>
-          <strong class="stat-value" id="statStorageMode" style="font-size:1.15rem;margin-top:0.25rem;">Local JSON</strong>
+          <span class="stat-label">Storage &amp; Email</span>
+          <strong class="stat-value" id="statStorageMode" style="font-size:1.1rem;margin-top:0.25rem;">Local JSON</strong>
           <span class="stat-sub" id="statIntegrationsMeta">SMTP: off • Drive: off</span>
         </div>
       </section>
@@ -589,160 +789,116 @@
       <div class="admin-tabs" role="tablist">
         <button type="button" class="admin-tab active" data-admin-tab="settings">⚙️ Site Settings</button>
         <button type="button" class="admin-tab" data-admin-tab="rules">📜 Rules &amp; Quiz</button>
-        <button type="button" class="admin-tab" data-admin-tab="rooms">🎙️ Events</button>
+        <button type="button" class="admin-tab" data-admin-tab="communities">🌐 Communities</button>
         <button type="button" class="admin-tab" data-admin-tab="users">👥 Users</button>
         <button type="button" class="admin-tab" data-admin-tab="broadcast">☁️ Backup &amp; Broadcast</button>
       </div>
 
-      <!-- Tab 1: Site Settings -->
+      <!-- Tab 1: Settings -->
       <section id="adminTabSettings" class="admin-panel card">
-        <h2>Site Branding &amp; Access Controls</h2>
-        <p class="muted admin-panel-desc">Changes apply immediately across the website for all connected users.</p>
-
-        <form id="adminSettingsForm" class="admin-settings-grid">
+        <h2>Site Branding &amp; Controls</h2>
+        <form id="adminSettingsForm" class="admin-settings-grid" style="margin-top:1rem;">
           <div class="form-field">
             <label for="setSiteName">Website Name</label>
             <input id="setSiteName" type="text" maxlength="40" required />
           </div>
-
           <div class="form-field">
-            <label for="setMaxRooms">Max Events per User</label>
+            <label for="setMaxRooms">Max Communities Led per User</label>
             <input id="setMaxRooms" type="number" min="1" max="50" required />
           </div>
-
           <div class="form-field">
-            <label for="setEmptyTimeout">Auto-Close Empty Room After (minutes)</label>
+            <label for="setEmptyTimeout">Auto-Close Empty Meeting After (minutes)</label>
             <input id="setEmptyTimeout" type="number" min="1" max="180" required />
           </div>
-
           <div class="form-field">
-            <label for="setTopics">Event Topics <span class="muted">(comma-separated)</span></label>
-            <input id="setTopics" type="text" placeholder="General, Tech, Study, Hangout, Creative, Music" />
+            <label for="setTopics">Community Topics <span class="muted">(comma-separated)</span></label>
+            <input id="setTopics" type="text" />
           </div>
-
-          <div class="form-field span-2">
-            <label for="setTagline">Homepage Headline / Tagline</label>
-            <input id="setTagline" type="text" maxlength="140" required />
-          </div>
-
           <div class="form-field span-2">
             <label for="setAnnouncement">Global Announcement Banner <span class="muted">(leave empty to hide)</span></label>
-            <input id="setAnnouncement" type="text" maxlength="240" placeholder="e.g. Welcome! Community town hall starts at 8 PM." />
+            <input id="setAnnouncement" type="text" maxlength="240" />
           </div>
-
           <div class="toggle-group span-2">
             <label class="toggle-row">
-              <div>
-                <strong>Allow New User Registrations</strong>
-                <span>When off, only existing users or admins can log in.</span>
-              </div>
+              <div><strong>Allow New User Registrations</strong><span>Turn off to pause signups.</span></div>
               <input type="checkbox" id="setAllowReg" />
             </label>
-
             <label class="toggle-row">
-              <div>
-                <strong>Allow Regular Users to Create Events</strong>
-                <span>Turn off if you want only Admins to create Open or Scheduled Events.</span>
-              </div>
+              <div><strong>Allow Regular Users to Create Communities</strong><span>Turn off for Admin-only communities.</span></div>
               <input type="checkbox" id="setAllowUserRooms" />
             </label>
-
             <label class="toggle-row toggle-row-warn">
-              <div>
-                <strong>Maintenance Mode</strong>
-                <span>Temporarily pauses access for non-admin users while you make changes.</span>
-              </div>
+              <div><strong>Maintenance Mode</strong><span>Pauses access for non-admin users.</span></div>
               <input type="checkbox" id="setMaintenance" />
             </label>
           </div>
-
           <div class="span-2 admin-form-actions">
             <button type="submit" class="btn btn-primary">Save Site Settings</button>
           </div>
         </form>
       </section>
 
-      <!-- Tab 2: Editable Rules & Simple Quiz -->
+      <!-- Tab 2: Rules & 5-Question Quiz -->
       <section id="adminTabRules" class="admin-panel card hidden">
-        <h2>Community Rules &amp; Onboarding Quiz</h2>
-        <p class="muted admin-panel-desc">Customize the centered welcome message, website rules, and simple quiz shown to new members after registering.</p>
-
-        <form id="adminRulesForm" class="admin-rules-form">
+        <h2>Community Rules &amp; Quiz Editor</h2>
+        <form id="adminRulesForm" style="margin-top:1rem;">
           <div class="form-field">
             <label for="setWelcomeMsg">Centered Welcome Popup Message (English)</label>
             <textarea id="setWelcomeMsg" rows="3" maxlength="500" required></textarea>
           </div>
-
           <div class="form-field">
             <label for="setRulesText">Website Rules <span class="muted">(one rule per line)</span></label>
-            <textarea id="setRulesText" rows="6" required></textarea>
+            <textarea id="setRulesText" rows="7" required></textarea>
           </div>
-
           <div class="form-field">
             <div class="admin-section-bar" style="margin-bottom:0.65rem;">
-              <label style="margin:0;">Simple Quiz Questions</label>
+              <label style="margin:0;">Quiz Questions</label>
               <button type="button" class="btn btn-secondary btn-sm" id="addQuizQuestionBtn">＋ Add Question</button>
             </div>
             <div id="adminQuizEditor" class="quiz-editor-list"></div>
           </div>
-
           <div class="admin-form-actions">
             <button type="submit" class="btn btn-primary">Save Rules &amp; Quiz</button>
           </div>
         </form>
       </section>
 
-      <!-- Tab 3: Events Control -->
-      <section id="adminTabRooms" class="admin-panel card hidden">
-        <div class="admin-section-bar">
-          <div>
-            <h2>All Open &amp; Scheduled Events</h2>
-            <p class="muted">Join any open event with full moderation rights, send an announcement, or end/cancel events.</p>
-          </div>
-          <button type="button" class="btn btn-danger-soft btn-sm" id="adminEndAllRoomsBtn">End All Events</button>
-        </div>
-        <div id="adminRoomsList" class="admin-list"></div>
-        <div id="adminRoomsEmpty" class="sidebar-empty hidden">
-          <div class="sidebar-empty-icon">🎙️</div>
-          <p>There are no open or scheduled events right now.</p>
-        </div>
+      <!-- Tab 3: Communities across all languages -->
+      <section id="adminTabCommunities" class="admin-panel card hidden">
+        <h2>All Communities (All Languages)</h2>
+        <div id="adminCommsList" class="admin-list" style="margin-top:1rem;"></div>
+        <div id="adminCommsEmpty" class="sidebar-empty hidden"><p>No communities yet.</p></div>
       </section>
 
-      <!-- Tab 4: Users Management -->
+      <!-- Tab 4: Users -->
       <section id="adminTabUsers" class="admin-panel card hidden">
         <div class="admin-section-bar">
-          <div>
-            <h2>User Management</h2>
-            <p class="muted">Promote admins, suspend accounts, reset passwords, or add new users.</p>
-          </div>
+          <div><h2>User Management</h2></div>
           <button type="button" class="btn btn-primary btn-sm" id="toggleCreateUserBtn">＋ Add User</button>
         </div>
-
         <form id="adminCreateUserForm" class="admin-inline-form hidden" novalidate>
           <input id="adminNewName" type="text" placeholder="Display Name" required />
-          <input id="adminNewUsername" type="text" placeholder="Unique Username" required />
+          <input id="adminNewUsername" type="text" placeholder="Username" required />
           <input id="adminNewEmail" type="email" placeholder="user@gmail.com" required />
-          <input id="adminNewPassword" type="password" placeholder="Password (4+ chars)" required />
+          <select id="adminNewLang"></select>
+          <input id="adminNewPassword" type="password" placeholder="Password" required />
           <select id="adminNewRole">
             <option value="user">User</option>
             <option value="admin">Admin</option>
           </select>
           <button type="submit" class="btn btn-mint btn-sm">Create</button>
         </form>
-
         <div class="search-box" style="margin-bottom:1rem;max-width:360px;">
           <span class="search-icon" aria-hidden="true">🔍</span>
-          <input type="search" id="adminUserSearch" placeholder="Search users by name, @username, or Gmail..." />
+          <input type="search" id="adminUserSearch" placeholder="Search users..." />
         </div>
-
         <div id="adminUsersList" class="admin-list"></div>
       </section>
 
-      <!-- Tab 5: Google Drive Backup, Export/Import & Global Broadcast -->
+      <!-- Tab 5: Google Drive Backup & Broadcast -->
       <section id="adminTabBroadcast" class="admin-panel card hidden">
         <h2>☁️ Google Drive (4 TB) Backup &amp; Restore</h2>
         <p class="muted admin-panel-desc" id="gdriveStatusText">Checking Google Drive backup status...</p>
-
         <div class="backup-actions-row">
           <button type="button" class="btn btn-primary btn-sm" id="backupGDriveBtn">☁️ Backup Now to Google Drive</button>
           <button type="button" class="btn btn-secondary btn-sm" id="restoreGDriveBtn">↻ Restore from Google Drive</button>
@@ -754,10 +910,8 @@
         <hr class="admin-divider" />
 
         <h2>📢 Live Global Broadcast</h2>
-        <p class="muted admin-panel-desc">Send an instant popup alert &amp; notification to every member.</p>
-
-        <form id="adminBroadcastForm" class="broadcast-form">
-          <input id="adminBroadcastInput" type="text" maxlength="240" placeholder="Type a live announcement for all members..." required />
+        <form id="adminBroadcastForm" class="broadcast-form" style="margin-top:0.8rem;">
+          <input id="adminBroadcastInput" type="text" maxlength="240" placeholder="Send a live announcement to all members..." required />
           <button type="submit" class="btn btn-primary">Send Broadcast</button>
         </form>
 
@@ -767,11 +921,11 @@
     </div>
   </main>
 
-  <!-- CENTERED WELCOME RULES MODAL (shown immediately after registration) -->
+  <!-- CENTERED WELCOME MODAL (shown after registering before Rules) -->
   <div id="welcomeRulesModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="welcomeModalTitle">
     <div class="modal-card welcome-modal-card">
       <div class="welcome-modal-icon">🌟</div>
-      <h2 id="welcomeModalTitle">Welcome to Our Circle!</h2>
+      <h2 id="welcomeModalTitle">Welcome to Gather &amp; Build!</h2>
       <p id="welcomeModalMessage" class="welcome-modal-message"></p>
       <button type="button" class="btn btn-primary btn-lg btn-full" id="proceedToRulesBtn">
         Read Website Rules →
@@ -779,56 +933,66 @@
     </div>
   </div>
 
-  <!-- CREATE EVENT MODAL (Open Now OR Schedule for Later) -->
-  <div id="createRoomModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="createModalTitle">
+  <!-- CREATE COMMUNITY MODAL -->
+  <div id="createCommModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="createCommTitle">
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="createModalTitle">Create an Event</h2>
-        <button type="button" class="icon-close" id="closeCreateModalBtn" aria-label="Close">✕</button>
+        <h2 id="createCommTitle">Create a Community</h2>
+        <button type="button" class="icon-close" id="closeCreateCommBtn" aria-label="Close">✕</button>
       </div>
-      <form id="createRoomForm" novalidate>
-        <div class="segmented-tabs" style="margin-bottom:1.1rem;">
-          <button type="button" class="tab-btn active" id="modeOpenBtn">🟢 Open Now</button>
-          <button type="button" class="tab-btn" id="modeScheduledBtn">📅 Schedule for Later</button>
-        </div>
-
+      <form id="createCommForm" novalidate>
         <div class="form-field">
-          <label for="newRoomTitle">Event Title</label>
-          <input id="newRoomTitle" type="text" placeholder="e.g. Evening Book &amp; Ideas Circle" maxlength="80" required />
+          <label for="newCommName">Community Name</label>
+          <input id="newCommName" type="text" maxlength="70" placeholder="e.g. Builders in IT &amp; AI" required />
         </div>
-
-        <div class="form-field hidden" id="scheduleTimeField">
-          <label for="newRoomScheduledFor">Start Date &amp; Time</label>
-          <input id="newRoomScheduledFor" type="datetime-local" />
-          <p class="field-hint">This event will automatically open at the scheduled time even if you aren't there yet.</p>
-        </div>
-
         <div class="form-field">
-          <label for="newRoomTopic">Topic</label>
-          <select id="newRoomTopic"></select>
+          <label for="newCommTopic">Topic</label>
+          <select id="newCommTopic"></select>
         </div>
-
         <div class="form-field">
-          <label for="newRoomDesc">Short Description <span class="muted">(optional)</span></label>
-          <textarea id="newRoomDesc" rows="3" maxlength="220" placeholder="What will you discuss?"></textarea>
+          <label for="newCommPurpose">Purpose / Mission</label>
+          <input id="newCommPurpose" type="text" maxlength="140" placeholder="e.g. Meet fellow developers and build real projects together" />
         </div>
-
-        <label class="toggle-row" style="margin-bottom:0.9rem;">
-          <div>
-            <strong>Open Stage if Host Is Away</strong>
-            <span>Allow guests to talk freely when the host isn't inside the room yet.</span>
-          </div>
-          <input type="checkbox" id="newRoomOpenStageAway" checked />
-        </label>
-
-        <p class="muted" style="font-size:0.8rem;margin-bottom:0.8rem;">
-          ⏱️ Note: Open events stay open on their own, and auto-close if no one visits for 10 minutes (you'll be notified).
-        </p>
-
-        <p class="form-error hidden" id="createRoomError"></p>
+        <div class="form-field">
+          <label for="newCommDesc">Description <span class="muted">(optional)</span></label>
+          <textarea id="newCommDesc" rows="3" maxlength="320" placeholder="Tell applicants what your community works on..."></textarea>
+        </div>
+        <div class="form-field">
+          <label for="newCommFirstGoal">First Community Goal</label>
+          <input id="newCommFirstGoal" type="text" maxlength="160" value="Hold a daily voice meeting to keep our streak alive!" />
+        </div>
+        <p class="form-error hidden" id="createCommError"></p>
         <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" id="cancelCreateModalBtn">Cancel</button>
-          <button type="submit" class="btn btn-primary" id="createRoomSubmitBtn">Create &amp; Open Event</button>
+          <button type="button" class="btn btn-ghost" id="cancelCreateCommBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Community</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- SCHEDULE MEETING MODAL (Inside a Community) -->
+  <div id="scheduleMeetingModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Schedule Community Meeting</h2>
+        <button type="button" class="icon-close" id="closeScheduleModalBtn" aria-label="Close">✕</button>
+      </div>
+      <form id="scheduleMeetingForm">
+        <div class="form-field">
+          <label for="schedDateTimeInput">Start Date &amp; Time</label>
+          <input id="schedDateTimeInput" type="datetime-local" required />
+          <p class="field-hint">The voice room will open automatically at this time even if you haven't arrived yet.</p>
+        </div>
+        <label class="toggle-row" style="margin-bottom:1rem;">
+          <div>
+            <strong>Open Stage if Leader Is Away</strong>
+            <span>Let community members talk freely until the leader joins.</span>
+          </div>
+          <input type="checkbox" id="schedOpenStageAway" checked />
+        </label>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" id="cancelScheduleModalBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Schedule Meeting</button>
         </div>
       </form>
     </div>
