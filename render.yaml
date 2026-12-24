@@ -1,7 +1,8 @@
 services:
   - type: web
-    name: speakcircle-meetings
+    name: gather-and-build
     runtime: node
+    region: oregon
     plan: free
     buildCommand: npm install
     startCommand: npm start
@@ -9,23 +10,7 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
-      - key: ADMIN_USERNAME
-        sync: false
-      - key: ADMIN_PASSWORD
-        sync: false
-      - key: ADMIN_NAME
-        value: Site Admin
-      - key: SMTP_USER
-        sync: false
-      - key: SMTP_PASS
-        sync: false
       - key: DATABASE_URL
-        sync: false
-      - key: GDRIVE_CLIENT_ID
-        sync: false
-      - key: GDRIVE_CLIENT_SECRET
-        sync: false
-      - key: GDRIVE_REFRESH_TOKEN
-        sync: false
-      - key: GDRIVE_FOLDER_ID
-        sync: false
+        fromDatabase:
+          name: gather-and-build-db
+          property: connectionString

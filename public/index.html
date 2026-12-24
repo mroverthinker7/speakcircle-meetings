@@ -800,20 +800,39 @@
             <input id="setSiteName" type="text" maxlength="40" required />
           </div>
           <div class="form-field">
-            <label for="setMaxRooms">Max Communities Led per User</label>
-            <input id="setMaxRooms" type="number" min="1" max="50" required />
-          </div>
-          <div class="form-field">
             <label for="setEmptyTimeout">Auto-Close Empty Meeting After (minutes)</label>
             <input id="setEmptyTimeout" type="number" min="1" max="180" required />
           </div>
-          <div class="form-field">
+          <div class="form-field span-2">
             <label for="setTopics">Community Topics <span class="muted">(comma-separated)</span></label>
             <input id="setTopics" type="text" />
           </div>
           <div class="form-field span-2">
             <label for="setAnnouncement">Global Announcement Banner <span class="muted">(leave empty to hide)</span></label>
             <input id="setAnnouncement" type="text" maxlength="240" />
+          </div>
+          <div class="form-field span-2" style="padding:0.9rem;border:1px solid var(--border);border-radius:12px;background:var(--bg-soft, rgba(79,70,229,0.04));">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.5rem;">
+              <strong>📧 Universal 5-Digit Gmail Delivery <span id="adminEmailProviderBadge" class="lang-pill">Checking...</span></strong>
+              <button type="button" class="btn btn-secondary btn-sm" id="copyAppsScriptBtn">📋 Copy Free Gmail Bridge Script</button>
+            </div>
+            <p class="muted" style="font-size:0.82rem;margin:0 0 0.65rem;">
+              To send 5-digit codes to <strong>every user's Gmail</strong> for free with no domain or phone SMS: click <em>Copy Free Gmail Bridge Script</em>, paste it at <a href="https://script.google.com" target="_blank" rel="noopener">script.google.com</a> → <em>Deploy → Web app (Execute as: Me, Who has access: Anyone)</em>, and paste the Web App URL below (or paste a Brevo / Resend key). Saved permanently in PostgreSQL!
+            </p>
+            <div class="admin-settings-grid" style="gap:0.65rem;">
+              <div class="form-field span-2" style="margin:0;">
+                <label for="setGmailBridgeUrl">Google Apps Script Gmail Bridge URL <span class="muted">(sends to ANY Gmail, $0, no domain)</span></label>
+                <input id="setGmailBridgeUrl" type="password" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec?key=..." />
+              </div>
+              <div class="form-field" style="margin:0;">
+                <label for="setBrevoKey">Or Brevo API Key <span class="muted">(300/day to any Gmail)</span></label>
+                <input id="setBrevoKey" type="password" autocomplete="off" placeholder="xkeysib-..." />
+              </div>
+              <div class="form-field" style="margin:0;">
+                <label for="setResendKey">Or Resend API Key</label>
+                <input id="setResendKey" type="password" autocomplete="off" placeholder="re_..." />
+              </div>
+            </div>
           </div>
           <div class="toggle-group span-2">
             <label class="toggle-row">

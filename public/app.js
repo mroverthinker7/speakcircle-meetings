@@ -2771,16 +2771,36 @@
     $('statMeetingsMeta').textContent = `${d.stats.liveMeetings} live • ${d.stats.scheduledMeetings} scheduled`;
     $('statOnlineCount').textContent = String(d.stats.onlineConnections);
     $('statStorageMode').textContent = d.settings.storageMode === 'postgres' ? 'PostgreSQL' : (d.settings.googleDriveConfigured ? 'Google Drive' : 'Local JSON');
-    $('statIntegrationsMeta').textContent = `SMTP: ${d.settings.smtpConfigured ? 'on' : 'off'} • Drive: ${d.settings.googleDriveConfigured ? 'on' : 'off'}`;
+    $('statIntegrationsMeta').textContent = `Email: ${d.emailStatus ? d.emailStatus.provider : (d.settings.smtpConfigured ? 'on' : 'off')} • Drive: ${d.settings.googleDriveConfigured ? 'on' : 'off'}`;
 
     $('setSiteName').value = d.settings.siteName || '';
-    $('setMaxRooms').value = String(d.settings.maxRoomsPerUser || 5);
     $('setEmptyTimeout').value = String(d.settings.emptyRoomTimeoutMinutes || 10);
     $('setTopics').value = (d.settings.topics || []).join(', ');
     $('setAnnouncement').value = d.settings.announcement || '';
     $('setAllowReg').checked = Boolean(d.settings.allowRegistrations);
     $('setAllowUserRooms').checked = Boolean(d.settings.allowUserRooms);
     $('setMaintenance').checked = Boolean(d.settings.maintenanceMode);
+    if ($('adminEmailProviderBadge') && d.emailStatus) {
+      $('adminEmailProviderBadge').textContent = `Active: ${d.emailStatus.provider}`;
+    }
+    if ($('setGmailBridgeUrl')) {
+      $('setGmailBridgeUrl').value = '';
+      $('setGmailBridgeUrl').placeholder = d.emailStatus && d.emailStatus.hasGmailBridge
+        ? '✅ Saved in PostgreSQL (paste new URL to replace, or type CLEAR to remove)'
+        : 'https://script.google.com/macros/s/.../exec?key=...';
+    }
+    if ($('setBrevoKey')) {
+      $('setBrevoKey').value = '';
+      $('setBrevoKey').placeholder = d.emailStatus && d.emailStatus.hasBrevoKey
+        ? '✅ Saved (paste new key to replace, or type CLEAR to remove)'
+        : 'xkeysib-...';
+    }
+    if ($('setResendKey')) {
+      $('setResendKey').value = '';
+      $('setResendKey').placeholder = d.emailStatus && d.emailStatus.hasResendKey
+        ? '✅ Saved (paste new key to replace, or type CLEAR to remove)'
+        : 're_...';
+    }
 
     $('setWelcomeMsg').value = d.settings.welcomeRulesMessage || '';
     $('setRulesText').value = (d.settings.rules || []).join('\n');
@@ -2865,21 +2885,57 @@
   $('adminRefreshBtn').addEventListener('click', loadAdminOverview);
   document.querySelectorAll('.admin-tab[data-admin-tab]').forEach((b) => b.addEventListener('click', () => setAdminTab(b.dataset.adminTab)));
 
+  if ($('copyAppsScriptBtn')) {
+    $('copyAppsScriptBtn').addEventListener('click', async () => {
+      const tokenPart = Array.from(crypto.getRandomValues(new Uint8Array(12))).map((b) => b.toString(16).padStart(2, '0')).join('');
+      const scriptCode = [
+        `// Gather & Build — Free Universal Gmail Bridge (paste at https://script.google.com)`,
+        `// 1. Click Deploy -> New deployment -> Select type: Web app`,
+        `// 2. Execute as: Me | Who has access: Anyone -> Click Deploy & Authorize`,
+        `// 3. Copy the Web app URL, add ?key=${tokenPart} at the end, and paste into Gather & Build Admin Settings!`,
+        `const SECRET = "${tokenPart}";`,
+        `function doPost(e) {`,
+        `  if (!e || !e.parameter || e.parameter.key !== SECRET) {`,
+        `    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: "Unauthorized" })).setMimeType(ContentService.MimeType.JSON);`,
+        `  }`,
+        `  const body = JSON.parse(e.postData.contents);`,
+        `  MailApp.sendEmail({ to: body.to, subject: body.subject, htmlBody: body.html, name: "Gather & Build" });`,
+        `  return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);`,
+        `}`
+      ].join('\n');
+      try {
+        await navigator.clipboard.writeText(scriptCode);
+        showToast(`Copied script! Remember to append ?key=${tokenPart} to your Web App URL.`, 'success');
+      } catch {
+        showToast('Clipboard blocked — please allow clipboard access.', 'error');
+      }
+    });
+  }
+
   $('adminSettingsForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
+      const payload = {
+        siteName: $('setSiteName').value.trim(),
+        emptyRoomTimeoutMinutes: Number($('setEmptyTimeout').value) || 10,
+        topics: $('setTopics').value.split(',').map((s) => s.trim()).filter(Boolean),
+        announcement: $('setAnnouncement').value.trim(),
+        allowRegistrations: $('setAllowReg').checked,
+        allowUserRooms: $('setAllowUserRooms').checked,
+        maintenanceMode: $('setMaintenance').checked
+      };
+      if ($('setGmailBridgeUrl') && $('setGmailBridgeUrl').value.trim()) {
+        payload.gmailBridgeUrl = $('setGmailBridgeUrl').value.trim();
+      }
+      if ($('setBrevoKey') && $('setBrevoKey').value.trim()) {
+        payload.brevoApiKey = $('setBrevoKey').value.trim();
+      }
+      if ($('setResendKey') && $('setResendKey').value.trim()) {
+        payload.resendApiKey = $('setResendKey').value.trim();
+      }
       await apiFetch('/api/admin/settings', {
         method: 'PUT',
-        body: JSON.stringify({
-          siteName: $('setSiteName').value.trim(),
-          maxRoomsPerUser: Number($('setMaxRooms').value) || 5,
-          emptyRoomTimeoutMinutes: Number($('setEmptyTimeout').value) || 10,
-          topics: $('setTopics').value.split(',').map((s) => s.trim()).filter(Boolean),
-          announcement: $('setAnnouncement').value.trim(),
-          allowRegistrations: $('setAllowReg').checked,
-          allowUserRooms: $('setAllowUserRooms').checked,
-          maintenanceMode: $('setMaintenance').checked
-        })
+        body: JSON.stringify(payload)
       });
       showToast('Settings saved!', 'success');
       loadAdminOverview();

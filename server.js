@@ -100,7 +100,6 @@ const DEFAULT_SETTINGS = {
   allowRegistrations: true,
   allowUserRooms: true,
   maintenanceMode: false,
-  maxRoomsPerUser: 5,
   emptyRoomTimeoutMinutes: 10,
   topics: ['IT & Tech', 'Business', 'Study & Science', 'Books & Ideas', 'Creative & Art', 'Languages', 'General'],
   welcomeRulesMessage:
@@ -142,14 +141,44 @@ function createMailTransport() {
 }
 
 const mailTransport = createMailTransport();
-const BREVO_API_KEY = String(process.env.BREVO_API_KEY || '').trim();
-const BREVO_SENDER_EMAIL = String(process.env.BREVO_SENDER_EMAIL || process.env.SMTP_USER || process.env.ADMIN_EMAIL || 'jasurbekeshmominov67@gmail.com').trim();
-const RESEND_API_KEY = String(process.env.RESEND_API_KEY || '').trim();
+const ENV_GMAIL_BRIDGE_URL = String(process.env.GMAIL_BRIDGE_URL || '').trim();
+const ENV_BREVO_API_KEY = String(process.env.BREVO_API_KEY || '').trim();
+const ENV_BREVO_SENDER_EMAIL = String(process.env.BREVO_SENDER_EMAIL || process.env.SMTP_USER || process.env.ADMIN_EMAIL || 'jasurbekeshmominov67@gmail.com').trim();
+const ENV_RESEND_API_KEY = String(process.env.RESEND_API_KEY || '').trim();
 const RESEND_FROM = String(process.env.RESEND_FROM || 'Gather & Build <onboarding@resend.dev>').trim();
 
+function getEffectiveGmailBridgeUrl() {
+  const fromDb = db && db.emailSecrets && typeof db.emailSecrets.gmailBridgeUrl === 'string'
+    ? db.emailSecrets.gmailBridgeUrl.trim()
+    : '';
+  return fromDb || ENV_GMAIL_BRIDGE_URL;
+}
+
+function getEffectiveBrevoKey() {
+  const fromDb = db && db.emailSecrets && typeof db.emailSecrets.brevoApiKey === 'string'
+    ? db.emailSecrets.brevoApiKey.trim()
+    : '';
+  return fromDb || ENV_BREVO_API_KEY;
+}
+
+function getEffectiveBrevoSender() {
+  const fromDb = db && db.emailSecrets && typeof db.emailSecrets.brevoSenderEmail === 'string'
+    ? db.emailSecrets.brevoSenderEmail.trim()
+    : '';
+  return fromDb || ENV_BREVO_SENDER_EMAIL;
+}
+
+function getEffectiveResendKey() {
+  const fromDb = db && db.emailSecrets && typeof db.emailSecrets.resendApiKey === 'string'
+    ? db.emailSecrets.resendApiKey.trim()
+    : '';
+  return fromDb || ENV_RESEND_API_KEY;
+}
+
 function getEmailProvider() {
-  if (BREVO_API_KEY) return 'brevo';
-  if (RESEND_API_KEY) return 'resend';
+  if (getEffectiveGmailBridgeUrl()) return 'gmail-bridge';
+  if (getEffectiveBrevoKey()) return 'brevo';
+  if (getEffectiveResendKey()) return 'resend';
   if (mailTransport) return 'smtp';
   return 'none';
 }
@@ -241,7 +270,7 @@ async function backupToGoogleDrive() {
       mimeType: 'application/json',
       ...(GDRIVE_CONFIG.folderId ? { parents: [GDRIVE_CONFIG.folderId] } : {})
     };
-    const boundary = 'speakcircle_gdrive_boundary_' + crypto.randomBytes(8).toString('hex');
+    const boundary = 'gather_and_build_gdrive_boundary_' + crypto.randomBytes(8).toString('hex');
     const multipartBody = [
       `--${boundary}`,
       'Content-Type: application/json; charset=UTF-8',
@@ -358,9 +387,6 @@ function normalizeSettings(raw) {
     allowRegistrations: typeof s.allowRegistrations === 'boolean' ? s.allowRegistrations : true,
     allowUserRooms: typeof s.allowUserRooms === 'boolean' ? s.allowUserRooms : true,
     maintenanceMode: typeof s.maintenanceMode === 'boolean' ? s.maintenanceMode : false,
-    maxRoomsPerUser: Number.isFinite(Number(s.maxRoomsPerUser))
-      ? Math.max(1, Math.min(50, Math.floor(Number(s.maxRoomsPerUser))))
-      : 5,
     emptyRoomTimeoutMinutes: Number.isFinite(Number(s.emptyRoomTimeoutMinutes))
       ? Math.max(1, Math.min(180, Math.floor(Number(s.emptyRoomTimeoutMinutes))))
       : 10,
@@ -382,6 +408,7 @@ function createEmptyDb() {
     leaderChats: [],
     notifications: {},
     settings: normalizeSettings(DEFAULT_SETTINGS),
+    emailSecrets: { gmailBridgeUrl: '', brevoApiKey: '', brevoSenderEmail: '', resendApiKey: '' },
     activityLog: []
   };
 }
@@ -428,6 +455,12 @@ function normalizeDbObject(parsed) {
     leaderChats: Array.isArray(parsed.leaderChats) ? parsed.leaderChats : [],
     notifications: parsed.notifications && typeof parsed.notifications === 'object' ? parsed.notifications : {},
     settings: normalizeSettings(parsed.settings),
+    emailSecrets: {
+      gmailBridgeUrl: parsed.emailSecrets && typeof parsed.emailSecrets.gmailBridgeUrl === 'string' ? parsed.emailSecrets.gmailBridgeUrl.trim() : '',
+      brevoApiKey: parsed.emailSecrets && typeof parsed.emailSecrets.brevoApiKey === 'string' ? parsed.emailSecrets.brevoApiKey.trim() : '',
+      brevoSenderEmail: parsed.emailSecrets && typeof parsed.emailSecrets.brevoSenderEmail === 'string' ? parsed.emailSecrets.brevoSenderEmail.trim() : '',
+      resendApiKey: parsed.emailSecrets && typeof parsed.emailSecrets.resendApiKey === 'string' ? parsed.emailSecrets.resendApiKey.trim() : ''
+    },
     activityLog: Array.isArray(parsed.activityLog) ? parsed.activityLog : []
   };
 }
@@ -1214,17 +1247,42 @@ async function sendVerificationEmail(toEmail, name, code) {
     </div>
   `;
 
-  // 1. Brevo HTTPS Email API (port 443 — works on Render Free Tier, sends to any Gmail!)
-  if (BREVO_API_KEY) {
+  // 1. Google Apps Script HTTPS Gmail Bridge (port 443 — $0, no domain, no phone SMS, sends to ANY Gmail!)
+  const gmailBridgeUrl = getEffectiveGmailBridgeUrl();
+  if (gmailBridgeUrl) {
+    const resp = await fetch(gmailBridgeUrl, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        to: toEmail,
+        name,
+        code,
+        subject,
+        html
+      })
+    });
+    const txt = await resp.text();
+    let parsedResp = null;
+    try { parsedResp = JSON.parse(txt); } catch {}
+    if (!resp.ok || (parsedResp && parsedResp.ok === false)) {
+      throw new Error(`Gmail Bridge error (${resp.status}): ${(parsedResp && parsedResp.error) || txt.slice(0, 160)}`);
+    }
+    return 'email';
+  }
+
+  // 2. Brevo HTTPS Email API (port 443 — works on Render Free Tier, sends to any Gmail!)
+  const brevoKey = getEffectiveBrevoKey();
+  if (brevoKey) {
     const resp = await fetch('https://api.brevo.com/v3/smtp/email', {
       method: 'POST',
       headers: {
-        'api-key': BREVO_API_KEY,
+        'api-key': brevoKey,
         'Content-Type': 'application/json',
         Accept: 'application/json'
       },
       body: JSON.stringify({
-        sender: { name: db.settings.siteName, email: BREVO_SENDER_EMAIL },
+        sender: { name: db.settings.siteName, email: getEffectiveBrevoSender() },
         to: [{ email: toEmail, name }],
         subject,
         htmlContent: html
@@ -1237,12 +1295,13 @@ async function sendVerificationEmail(toEmail, name, code) {
     return 'email';
   }
 
-  // 2. Resend HTTPS Email API (port 443)
-  if (RESEND_API_KEY) {
+  // 3. Resend HTTPS Email API (port 443)
+  const resendKey = getEffectiveResendKey();
+  if (resendKey) {
     const resp = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${RESEND_API_KEY}`,
+        Authorization: `Bearer ${resendKey}`,
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
@@ -1254,7 +1313,7 @@ async function sendVerificationEmail(toEmail, name, code) {
     });
     if (!resp.ok) {
       const txt = await resp.text();
-      throw new Error(`Resend API error: ${txt.slice(0, 160)}`);
+      throw new Error(`Resend API error (${resp.status}): ${txt.slice(0, 180)}`);
     }
     return 'email';
   }
@@ -1281,6 +1340,8 @@ const app = express();
 app.use(express.json({ limit: '4mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
+const KEEP_ALIVE_TARGET = String(process.env.KEEP_ALIVE_URL || process.env.RENDER_EXTERNAL_URL || '').trim().replace(/\/+$/, '');
+
 app.get('/api/health', (req, res) => {
   res.json({
     ok: true,
@@ -1290,7 +1351,8 @@ app.get('/api/health', (req, res) => {
     onlineClients: allClients.size,
     storage: pgPool ? 'postgres' : (isGoogleDriveConfigured() ? 'google-drive-backup' : 'local-json'),
     smtpConfigured: isRealEmailConfigured(),
-    emailProvider: getEmailProvider()
+    emailProvider: getEmailProvider(),
+    keepAliveActive: Boolean(KEEP_ALIVE_TARGET)
   });
 });
 
@@ -1370,8 +1432,11 @@ app.post('/api/auth/request-gmail-code', async (req, res) => {
       return res.json({ ok: true, email, deliveryMode: 'email', expiresInMinutes: 10 });
     } catch (err) {
       console.error('Email send error:', err.message);
+      const isResendSandbox = /only send testing emails to your own email/i.test(err.message);
       return res.status(502).json({
-        error: 'Could not send verification email to your Gmail. Please check SMTP_USER and SMTP_PASS on the server.'
+        error: isResendSandbox
+          ? 'Resend free tier without a domain only delivers to the site admin email. Connect the free Gmail Bridge or Brevo in Admin Panel → Site Settings to email all Gmail users.'
+          : 'Could not send verification email to this Gmail right now. Please check email provider settings in the Admin Panel.'
       });
     }
   }
@@ -2392,6 +2457,13 @@ app.get('/api/admin/overview', requireAdmin, (req, res) => {
       onlineConnections: allClients.size
     },
     settings: getPublicSettings(),
+    emailStatus: {
+      provider: getEmailProvider(),
+      hasGmailBridge: Boolean(getEffectiveGmailBridgeUrl()),
+      hasBrevoKey: Boolean(getEffectiveBrevoKey()),
+      hasResendKey: Boolean(getEffectiveResendKey()),
+      brevoSenderEmail: getEffectiveBrevoSender()
+    },
     users,
     communities,
     activityLog: db.activityLog.slice(0, 40)
@@ -2401,6 +2473,21 @@ app.get('/api/admin/overview', requireAdmin, (req, res) => {
 app.put('/api/admin/settings', requireAdmin, (req, res) => {
   const prevMaintenance = db.settings.maintenanceMode;
   db.settings = normalizeSettings({ ...db.settings, ...req.body });
+  if (!db.emailSecrets || typeof db.emailSecrets !== 'object') {
+    db.emailSecrets = { gmailBridgeUrl: '', brevoApiKey: '', brevoSenderEmail: '', resendApiKey: '' };
+  }
+  if (typeof req.body.gmailBridgeUrl === 'string' && req.body.gmailBridgeUrl.trim()) {
+    const val = req.body.gmailBridgeUrl.trim();
+    db.emailSecrets.gmailBridgeUrl = val.toUpperCase() === 'CLEAR' ? '' : val;
+  }
+  if (typeof req.body.brevoApiKey === 'string' && req.body.brevoApiKey.trim()) {
+    const val = req.body.brevoApiKey.trim();
+    db.emailSecrets.brevoApiKey = val.toUpperCase() === 'CLEAR' ? '' : val;
+  }
+  if (typeof req.body.resendApiKey === 'string' && req.body.resendApiKey.trim()) {
+    const val = req.body.resendApiKey.trim();
+    db.emailSecrets.resendApiKey = val.toUpperCase() === 'CLEAR' ? '' : val;
+  }
   saveDb();
   broadcastSiteConfig();
 
@@ -2552,9 +2639,10 @@ app.post('/api/admin/restore/gdrive', requireAdmin, async (req, res) => {
 });
 
 app.get('/api/admin/backup/download', requireAdmin, (req, res) => {
+  const safeCopy = { ...db, emailSecrets: undefined };
   res.setHeader('Content-Type', 'application/json');
-  res.setHeader('Content-Disposition', 'attachment; filename="speakcircle-backup.json"');
-  res.send(JSON.stringify(db, null, 2));
+  res.setHeader('Content-Disposition', 'attachment; filename="gather-and-build-backup.json"');
+  res.send(JSON.stringify(safeCopy, null, 2));
 });
 
 app.post('/api/admin/backup/import', requireAdmin, (req, res) => {
@@ -2563,7 +2651,9 @@ app.post('/api/admin/backup/import', requireAdmin, (req, res) => {
   }
   const currentAdmin = db.users.find((u) => u.id === req.user.id);
   const currentToken = req.token;
+  const prevEmailSecrets = db.emailSecrets;
   db = normalizeDbObject(req.body);
+  if (!req.body.emailSecrets && prevEmailSecrets) db.emailSecrets = prevEmailSecrets;
   if (currentAdmin && !db.users.some((u) => u.id === currentAdmin.id)) db.users.push(currentAdmin);
   if (currentToken && currentAdmin) db.sessions[currentToken] = currentAdmin.id;
   saveDb();
@@ -2880,10 +2970,19 @@ wss.on('connection', (ws, req) => {
   });
 });
 
+function startKeepAliveLoop() {
+  if (!KEEP_ALIVE_TARGET) return;
+  const healthUrl = `${KEEP_ALIVE_TARGET}/api/health`;
+  setInterval(() => {
+    fetch(healthUrl).catch(() => {});
+  }, 10 * 60 * 1000);
+}
+
 (async () => {
   await initPersistence();
   bootstrapEnvAdmin();
   server.listen(PORT, () => {
     console.log(`${db.settings.siteName} server running at http://localhost:${PORT}`);
+    startKeepAliveLoop();
   });
 })();

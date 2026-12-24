@@ -1,21 +1,20 @@
-# SpeakCircle — Open & Scheduled Events Platform
+# Gather & Build
 
-A friendly, real-time audio & video community platform with:
-- **Open Events & Scheduled Events** (scheduled events open automatically at their start time even if the host isn't present; empty open events auto-close after 10 minutes with a notification to the host)
-- **Dedicated In-Room Speak Request Bell (`🔔`)** for hosts/moderators + Main Notifications Bell (`🔔`)
-- **Gmail Registration with 5-Digit Verification Code**
-- **Centered Welcome Notice, Website Rules & Simple Onboarding Quiz** (editable from the Admin Panel!)
-- **Member Profiles & Public User Pages (`#/u/username`)** with unique usernames, custom profile photos, and bios
-- **Full-Control Admin Panel** + **Google Drive (4 TB) Backup & Restore** + **PostgreSQL Persistence**
-- **Light & Dark Themes**
+A real-time community collaboration, chat, and audio/video meetings platform built with Node.js, Express, WebSockets, WebRTC, and PostgreSQL.
 
-## Optional Render Environment Variables
+## Core Features
+- **Strict Language Sections (9 Languages):** English, Uzbek, Russian, Chinese, Turkish, Spanish, French, German, and Arabic (with automatic UI localization and profile-only language switching).
+- **Focused Interest Communities (1 Community per Member):** Community creation, applicant-to-leader intro chat & member approval, persistent text/image/file chat, daily meeting streaks, and community goals.
+- **Live & Scheduled Voice/Video Meetings:** WebRTC audio/video stage, dedicated in-room Speak Request Bell (`🔔`), automatic scheduled room opening, and 10-minute empty-room auto-close with leader notifications.
+- **Community Posts & Leader-to-Leader Collaboration:** Leaders publish updates and connect privately with fellow community leaders.
+- **Gmail 5-Digit Verification & Rules Quiz:** Unique `@username` + `@gmail.com` verification (supports Google Apps Script HTTPS Gmail Bridge, Brevo HTTPS API, Resend HTTPS API, and SMTP) followed by the community rules & 5-question onboarding quiz.
+- **Full-Control Admin Panel (`#/admin`):** Live user & community moderation, rules/quiz editor, email provider configuration, PostgreSQL persistence, 10-minute keep-alive ping, and Google Drive / JSON backup & restore.
 
-Add any of these in your Render service's **Environment** tab:
-
+## Environment Variables
 | Variable | Purpose |
 | --- | --- |
-| `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_NAME` | Guarantees your Admin account exists after every deploy |
-| `SMTP_USER`, `SMTP_PASS` | Your Gmail address + 16-char Gmail App Password to email real 5-digit verification codes |
-| `GDRIVE_CLIENT_ID`, `GDRIVE_CLIENT_SECRET`, `GDRIVE_REFRESH_TOKEN`, `GDRIVE_FOLDER_ID` | Automatic & on-demand backups to your 4 TB Google Drive |
-| `DATABASE_URL` | Optional free PostgreSQL URL (e.g. Neon or Supabase) for permanent live storage |
+| `DATABASE_URL` | PostgreSQL connection string for permanent storage |
+| `GMAIL_BRIDGE_URL` | Free Google Apps Script HTTPS Web App URL to send 5-digit codes from your Gmail to any `@gmail.com` user |
+| `BREVO_API_KEY` | Brevo HTTPS API key (300 free emails/day to any Gmail without a custom domain) |
+| `RESEND_API_KEY` | Resend HTTPS API key |
+| `GDRIVE_CLIENT_ID`, `GDRIVE_CLIENT_SECRET`, `GDRIVE_REFRESH_TOKEN`, `GDRIVE_FOLDER_ID` | Optional automated backup to Google Drive |

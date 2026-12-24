@@ -1,7 +1,7 @@
 {
-  "name": "speakcircle-meetings",
-  "version": "1.0.0",
-  "description": "Friendly live meeting rooms with user authentication, speak request moderation, WebRTC audio/video, and light/dark themes.",
+  "name": "gather-and-build",
+  "version": "2.0.0",
+  "description": "Gather & Build — language-isolated communities with live voice/video meetings, leader collaboration, Gmail 5-digit verification, and PostgreSQL persistence.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
