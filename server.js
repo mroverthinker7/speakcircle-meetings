@@ -127,22 +127,35 @@ function createMailTransport() {
       host: process.env.SMTP_HOST,
       port: Number(process.env.SMTP_PORT) || 587,
       secure: process.env.SMTP_SECURE === 'true',
+      connectionTimeout: 10000,
+      socketTimeout: 12000,
       auth: { user, pass }
     });
   }
 
   return nodemailer.createTransport({
     service: 'gmail',
+    connectionTimeout: 10000,
+    socketTimeout: 12000,
     auth: { user, pass }
   });
 }
 
 const mailTransport = createMailTransport();
+const BREVO_API_KEY = String(process.env.BREVO_API_KEY || '').trim();
+const BREVO_SENDER_EMAIL = String(process.env.BREVO_SENDER_EMAIL || process.env.SMTP_USER || process.env.ADMIN_EMAIL || 'jasurbekeshmominov67@gmail.com').trim();
 const RESEND_API_KEY = String(process.env.RESEND_API_KEY || '').trim();
 const RESEND_FROM = String(process.env.RESEND_FROM || 'Gather & Build <onboarding@resend.dev>').trim();
 
+function getEmailProvider() {
+  if (BREVO_API_KEY) return 'brevo';
+  if (RESEND_API_KEY) return 'resend';
+  if (mailTransport) return 'smtp';
+  return 'none';
+}
+
 function isRealEmailConfigured() {
-  return Boolean(mailTransport || RESEND_API_KEY);
+  return getEmailProvider() !== 'none';
 }
 
 // Optional Google Drive Backup (uses your 4 TB Google One / Drive storage via Drive API v3)
@@ -623,6 +636,8 @@ function sanitizeUser(user, includePrivate = true) {
   };
   if (includePrivate) {
     base.email = user.email || '';
+    base.lastSeenAt = user.lastSeenAt || user.createdAt;
+    base.isOnline = Array.from(allClients).some((c) => c.user && c.user.id === user.id);
   }
   return base;
 }
@@ -1199,17 +1214,30 @@ async function sendVerificationEmail(toEmail, name, code) {
     </div>
   `;
 
-  if (mailTransport) {
-    await mailTransport.sendMail({
-      from: `"${db.settings.siteName}" <${process.env.SMTP_USER}>`,
-      to: toEmail,
-      subject,
-      text: `Hi ${name}, your 5-digit verification code for ${db.settings.siteName} is ${code}. It expires in 10 minutes.`,
-      html
+  // 1. Brevo HTTPS Email API (port 443 — works on Render Free Tier, sends to any Gmail!)
+  if (BREVO_API_KEY) {
+    const resp = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'api-key': BREVO_API_KEY,
+        'Content-Type': 'application/json',
+        Accept: 'application/json'
+      },
+      body: JSON.stringify({
+        sender: { name: db.settings.siteName, email: BREVO_SENDER_EMAIL },
+        to: [{ email: toEmail, name }],
+        subject,
+        htmlContent: html
+      })
     });
+    if (!resp.ok) {
+      const txt = await resp.text();
+      throw new Error(`Brevo API error (${resp.status}): ${txt.slice(0, 180)}`);
+    }
     return 'email';
   }
 
+  // 2. Resend HTTPS Email API (port 443)
   if (RESEND_API_KEY) {
     const resp = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -1226,8 +1254,20 @@ async function sendVerificationEmail(toEmail, name, code) {
     });
     if (!resp.ok) {
       const txt = await resp.text();
-      throw new Error(`Email API error: ${txt.slice(0, 160)}`);
+      throw new Error(`Resend API error: ${txt.slice(0, 160)}`);
     }
+    return 'email';
+  }
+
+  // 3. Direct SMTP fallback (note: blocked on Render free tier, works on local/VPS)
+  if (mailTransport) {
+    await mailTransport.sendMail({
+      from: `"${db.settings.siteName}" <${process.env.SMTP_USER}>`,
+      to: toEmail,
+      subject,
+      text: `Hi ${name}, your 5-digit verification code for ${db.settings.siteName} is ${code}. It expires in 10 minutes.`,
+      html
+    });
     return 'email';
   }
 
@@ -1249,7 +1289,8 @@ app.get('/api/health', (req, res) => {
     liveMeetings: db.communities.filter((c) => c.voiceStatus === 'open').length,
     onlineClients: allClients.size,
     storage: pgPool ? 'postgres' : (isGoogleDriveConfigured() ? 'google-drive-backup' : 'local-json'),
-    smtpConfigured: isRealEmailConfigured()
+    smtpConfigured: isRealEmailConfigured(),
+    emailProvider: getEmailProvider()
   });
 });
 
@@ -1424,6 +1465,7 @@ app.post('/api/auth/login', (req, res) => {
 
   const token = crypto.randomBytes(32).toString('hex');
   db.sessions[token] = user.id;
+  user.lastSeenAt = Date.now();
   saveDb();
 
   return res.json({ token, user: sanitizeUser(user) });

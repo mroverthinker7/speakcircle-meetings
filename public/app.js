@@ -847,6 +847,9 @@
   $('registerForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     $('registerError').classList.add('hidden');
+    const sendBtn = $('sendCodeBtn');
+    const origText = sendBtn ? sendBtn.textContent : 'Send 5-Digit Code to Gmail';
+    if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = 'Sending 5-digit code...'; }
     try {
       const data = await apiFetch('/api/auth/request-gmail-code', {
         method: 'POST',
@@ -876,6 +879,8 @@
     } catch (err) {
       $('registerError').textContent = err.message;
       $('registerError').classList.remove('hidden');
+    } finally {
+      if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = origText; }
     }
   });
 
@@ -2836,9 +2841,11 @@
                 ${escapeHtml(u.name)}${isSelf ? ' (You)' : ''}
                 <span class="lang-pill">🌐 ${escapeHtml(u.languageLabel)}</span>
                 ${u.role === 'admin' ? '<span class="status-badge status-admin">Admin</span>' : ''}
+                ${u.isOnline ? '<span class="status-badge status-active">🟢 Online</span>' : ''}
                 ${u.banned ? '<span class="status-badge status-banned">Banned</span>' : '<span class="status-badge status-active">Active</span>'}
               </strong>
               <span>@${escapeHtml(u.username)} • ${escapeHtml(u.email || '')} • ${u.rulesPassed ? 'Rules ✓' : 'Quiz pending'}</span>
+              <span style="display:block;font-size:0.76rem;margin-top:2px;">Registered: ${escapeHtml(formatDateTime(u.createdAt))} • Last visited: ${u.isOnline ? 'Online now' : escapeHtml(formatDateTime(u.lastSeenAt || u.createdAt))}</span>
             </div>
           </div>
           <div class="admin-row-actions">
